@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const userSchema = new mongoose.Schema(
@@ -78,6 +79,7 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
 
+    // Registration approval status
     status: {
       type: String,
       enum: ["pending", "approved", "rejected"],
@@ -91,6 +93,23 @@ const userSchema = new mongoose.Schema(
     },
 
     approvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
+    // Account blocking
+    isBlocked: {
+      type: Boolean,
+      default: false,
+    },
+
+    blockedAt: {
+      type: Date,
+      default: null,
+    },
+
+    blockedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       default: null,

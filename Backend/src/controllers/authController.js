@@ -294,7 +294,13 @@ const login = async (req, res) => {
         message: "Invalid email or password",
       });
     }
-
+    // Blocked accounts cannot login
+  if (user.isBlocked === true) {
+  return res.status(403).json({
+    message: "Your account has been blocked. Please contact the administration.",
+    status: "blocked",
+  });
+  }
     if (user.status === "pending") {
       return res.status(403).json({
         message: "Your account is waiting for admin approval",

@@ -25,11 +25,16 @@ const protect = async (req, res, next) => {
     // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // Find user in database
+    // Always get the latest user data from database
     const user = await User.findById(decoded.userId);
 
     if (!user) {
       return errorResponse(res, "User no longer exists", 401);
+    }
+
+    // Blocked accounts cannot access protected routes
+    if (user.isBlocked === true) {
+      return errorResponse(res, "Your account has been blocked", 403);
     }
 
     // Only approved accounts can access protected routes
@@ -47,12 +52,20 @@ const protect = async (req, res, next) => {
       fullName: user.fullName,
       email: user.email,
       status: user.status,
+      isBlocked: user.isBlocked === true,
     };
 
     next();
   } catch (error) {
-    if (error.name === "JsonWebTokenError" || error.name === "TokenExpiredError") {
-      return errorResponse(res, "Not authorized, token invalid or expired", 401);
+    if (
+      error.name === "JsonWebTokenError" ||
+      error.name === "TokenExpiredError"
+    ) {
+      return errorResponse(
+        res,
+        "Not authorized, token invalid or expired",
+        401
+      );
     }
 
     console.error("Authentication error:", error.message);
