@@ -1,13 +1,17 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import MainLayout from './layouts/MainLayout';
 import ProtectedRoute from './routes/ProtectedRoute';
 import { ItemsProvider } from './context/ItemsContext';
 
+// Authentication & Public Pages
 import Register from './pages/Register';
 import Login from './pages/Login';
 import Homepage from './pages/Homepage';
 import Profile from './pages/Profile';
+
+// Student & Staff Pages
 import ItemsPage from './pages/user/ItemsPage';
 import ItemDetails from './pages/user/ItemDetails';
 import UserDashboard from './pages/user/UserDashboard';
@@ -16,10 +20,17 @@ import EditItem from './pages/user/EditItem';
 import CartPage from './pages/user/CartPage';
 import ReviewsPage from './pages/user/ReviewsPage';
 
+// Admin Pages
+import AdminDashboard from './pages/admin/AdminDashboard';
+import ManageUsers from './pages/admin/ManageUsers';
+import ManagePosts from './pages/admin/ManagePosts';
+import ManageClaims from './pages/admin/ManageClaims';
+
 function HomePageRoute() {
   const token = localStorage.getItem('token');
 
   let user = null;
+
   try {
     user = JSON.parse(localStorage.getItem('user') || 'null');
   } catch {
@@ -27,20 +38,20 @@ function HomePageRoute() {
   }
 
   if (token && user) {
-    if (user.accountType === 'student' || user.accountType === 'staff') {
-      return <UserDashboard />;
+    if (user.accountType === 'student') {
+      return <Navigate to="/student/dashboard" replace />;
     }
 
-    return <Homepage />;
+    if (user.accountType === 'staff') {
+      return <Navigate to="/staff/dashboard" replace />;
+    }
+
+    if (user.accountType === 'admin') {
+      return <Navigate to="/admin/dashboard" replace />;
+    }
   }
 
-  return (
-    <div className="text-center py-20">
-      <h1 className="text-3xl font-bold text-primary">
-        Welcome to Campus Lost & Found
-      </h1>
-    </div>
-  );
+  return <Homepage />;
 }
 
 function App() {
@@ -48,16 +59,18 @@ function App() {
     <ItemsProvider>
       <BrowserRouter>
         <Routes>
+
+          {/* All Pages Use the Same Main Layout */}
           <Route element={<MainLayout />}>
 
-            {/* Home Page */}
+            {/* Home */}
             <Route path="/" element={<HomePageRoute />} />
 
             {/* Authentication */}
             <Route path="/register" element={<Register />} />
             <Route path="/login" element={<Login />} />
 
-            {/* Profile - Student, Staff and Admin */}
+            {/* Profile */}
             <Route
               element={
                 <ProtectedRoute
@@ -68,8 +81,12 @@ function App() {
               <Route path="/profile" element={<Profile />} />
             </Route>
 
-            {/* User pages - Student and Staff */}
-            <Route element={<ProtectedRoute allowedRoles={['student', 'staff']} />}>
+            {/* Student and Staff Pages */}
+            <Route
+              element={
+                <ProtectedRoute allowedRoles={['student', 'staff']} />
+              }
+            >
               <Route path="/items" element={<ItemsPage />} />
               <Route path="/items/new" element={<CreateItem />} />
               <Route path="/items/:id" element={<ItemDetails />} />
@@ -79,7 +96,9 @@ function App() {
             </Route>
 
             {/* Student Dashboard */}
-            <Route element={<ProtectedRoute allowedRoles={['student']} />}>
+            <Route
+              element={<ProtectedRoute allowedRoles={['student']} />}
+            >
               <Route
                 path="/student/dashboard"
                 element={<UserDashboard />}
@@ -87,18 +106,37 @@ function App() {
             </Route>
 
             {/* Staff Dashboard */}
-            <Route element={<ProtectedRoute allowedRoles={['staff']} />}>
+            <Route
+              element={<ProtectedRoute allowedRoles={['staff']} />}
+            >
               <Route
                 path="/staff/dashboard"
                 element={<UserDashboard />}
               />
             </Route>
 
-            {/* Admin Dashboard */}
-            <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+            {/* Admin Pages */}
+            <Route
+              element={<ProtectedRoute allowedRoles={['admin']} />}
+            >
               <Route
                 path="/admin/dashboard"
-                element={<Homepage />}
+                element={<AdminDashboard />}
+              />
+
+              <Route
+                path="/admin/users"
+                element={<ManageUsers />}
+              />
+
+              <Route
+                path="/admin/posts"
+                element={<ManagePosts />}
+              />
+
+              <Route
+                path="/admin/claims"
+                element={<ManageClaims />}
               />
             </Route>
 

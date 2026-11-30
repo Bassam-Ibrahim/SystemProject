@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '../components/AuthLayout';
@@ -20,7 +21,9 @@ const desktopLink = ({ isActive }) =>
 
 const mobileLink = ({ isActive }) =>
   `flex items-center justify-between rounded-lg px-3 py-2.5 text-[15px] font-medium transition-colors ${
-    isActive ? 'bg-slate-100 text-[#0f4c5c]' : 'text-slate-700 hover:bg-slate-50'
+    isActive
+      ? 'bg-slate-100 text-[#0f4c5c]'
+      : 'text-slate-700 hover:bg-slate-50'
   }`;
 
 const focusRing =
@@ -29,6 +32,7 @@ const focusRing =
 const DASHBOARD_PATHS = {
   student: '/student/dashboard',
   staff: '/staff/dashboard',
+  admin: '/admin/dashboard',
 };
 
 const getUser = () => {
@@ -41,6 +45,7 @@ const getUser = () => {
 
 function Badge({ count }) {
   if (!count) return null;
+
   return (
     <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e8a23a] px-1.5 text-xs font-semibold text-[#2b1d03]">
       {count}
@@ -52,10 +57,15 @@ export default function MainLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { selectedIds } = useItems();
+
   const token = localStorage.getItem('token');
   const user = getUser();
-  const dashboardPath = DASHBOARD_PATHS[user?.accountType];
+  const accountType = user?.accountType;
+  const dashboardPath = DASHBOARD_PATHS[accountType];
+
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const isAdmin = accountType === 'admin';
 
   useEffect(() => {
     setMenuOpen(false);
@@ -67,45 +77,87 @@ export default function MainLayout() {
     navigate('/login');
   };
 
+  const renderUserLinks = (isMobile = false) => {
+    const LinkComponent = isMobile ? NavLink : NavLink;
+    const linkClass = isMobile ? mobileLink : desktopLink;
+
+    return (
+      <>
+        {dashboardPath && (
+          <LinkComponent to={dashboardPath} className={linkClass}>
+            Dashboard
+          </LinkComponent>
+        )}
+
+        {isAdmin ? (
+          <>
+            <LinkComponent to="/admin/users" className={linkClass}>
+              Manage Users
+            </LinkComponent>
+
+            <LinkComponent to="/admin/posts" className={linkClass}>
+              Manage Posts
+            </LinkComponent>
+
+            <LinkComponent to="/admin/claims" className={linkClass}>
+              Ownership Claims
+            </LinkComponent>
+          </>
+        ) : (
+          <>
+            <LinkComponent to="/items" end className={linkClass}>
+              Items
+            </LinkComponent>
+
+            <LinkComponent to="/cart" className={linkClass}>
+              Selected
+              <Badge count={selectedIds.length} />
+            </LinkComponent>
+
+            <LinkComponent to="/reviews" className={linkClass}>
+              Reviews
+            </LinkComponent>
+          </>
+        )}
+
+        <LinkComponent to="/profile" className={linkClass}>
+          Profile
+        </LinkComponent>
+      </>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-background" style={{ fontFamily: FONT }}>
+    <div
+      className="min-h-screen bg-background"
+      style={{ fontFamily: FONT }}
+    >
       <nav
         data-app-navbar
         className="sticky top-0 z-50 border-b border-slate-200 bg-white"
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link to="/" className={`rounded-lg ${focusRing}`} aria-label="Campus Lost & Found, home">
+
+          {/* Logo */}
+          <Link
+            to="/"
+            className={`rounded-lg ${focusRing}`}
+            aria-label="Campus Lost & Found, home"
+          >
             <Logo />
           </Link>
 
-          {/* Desktop */}
+          {/* Desktop Navigation */}
           <div className="hidden h-full items-center gap-5 md:flex">
+
             <NavLink to="/" end className={desktopLink}>
               Home
             </NavLink>
 
-            {token ? (
+            {token && user ? (
               <>
-                {dashboardPath && (
-                  <>
-                    <NavLink to={dashboardPath} className={desktopLink}>
-                      Dashboard
-                    </NavLink>
-                    <NavLink to="/items" end className={desktopLink}>
-                      Items
-                    </NavLink>
-                    <NavLink to="/cart" className={desktopLink}>
-                      Selected
-                      <Badge count={selectedIds.length} />
-                    </NavLink>
-                    <NavLink to="/reviews" className={desktopLink}>
-                      Reviews
-                    </NavLink>
-                  </>
-                )}
-                <NavLink to="/profile" className={desktopLink}>
-                  Profile
-                </NavLink>
+                {renderUserLinks()}
+
                 <button
                   onClick={handleLogout}
                   className={`rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700 ${focusRing}`}
@@ -118,6 +170,7 @@ export default function MainLayout() {
                 <NavLink to="/login" className={desktopLink}>
                   Log in
                 </NavLink>
+
                 <Link
                   to="/register"
                   className={`rounded-lg bg-[#0f4c5c] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#0c3f4d] ${focusRing}`}
@@ -130,60 +183,64 @@ export default function MainLayout() {
             <ThemeToggle />
           </div>
 
-          {/* Mobile: theme toggle + menu toggle */}
+          {/* Mobile Actions */}
           <div className="flex items-center gap-1 md:hidden">
             <ThemeToggle />
+
             <button
               type="button"
-              onClick={() => setMenuOpen((o) => !o)}
+              onClick={() => setMenuOpen((open) => !open)}
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
               aria-controls="mobile-menu"
               className={`flex h-10 w-10 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 ${focusRing}`}
             >
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
                 {menuOpen ? (
-                  <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  <path
+                    d="M6 6l12 12M18 6L6 18"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
                 ) : (
-                  <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  <path
+                    d="M4 7h16M4 12h16M4 17h16"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
                 )}
               </svg>
             </button>
           </div>
         </div>
 
-        {/* Mobile menu */}
+        {/* Mobile Navigation */}
         {menuOpen && (
-          <div id="mobile-menu" className="border-t border-slate-200 px-4 py-3 md:hidden">
+          <div
+            id="mobile-menu"
+            className="border-t border-slate-200 px-4 py-3 md:hidden"
+          >
             <NavLink to="/" end className={mobileLink}>
               Home
             </NavLink>
 
-            {token ? (
+            {token && user ? (
               <>
-                {dashboardPath && (
-                  <>
-                    <NavLink to={dashboardPath} className={mobileLink}>
-                      Dashboard
-                    </NavLink>
-                    <NavLink to="/items" end className={mobileLink}>
-                      Items
-                    </NavLink>
-                    <NavLink to="/cart" className={mobileLink}>
-                      Selected
-                      <Badge count={selectedIds.length} />
-                    </NavLink>
-                    <NavLink to="/reviews" className={mobileLink}>
-                      Reviews
-                    </NavLink>
-                  </>
-                )}
-                <NavLink to="/profile" className={mobileLink}>
-                  Profile
-                </NavLink>
+                <div className="mt-2 space-y-1">
+                  {renderUserLinks(true)}
+                </div>
+
                 <button
                   onClick={handleLogout}
-                  className="mt-1 block w-full rounded-lg px-3 py-2.5 text-left text-[15px] font-medium text-red-700 hover:bg-red-50"
+                  className="mt-2 block w-full rounded-lg px-3 py-2.5 text-left text-[15px] font-medium text-red-700 hover:bg-red-50"
                 >
                   Log out
                 </button>
@@ -193,6 +250,7 @@ export default function MainLayout() {
                 <NavLink to="/login" className={mobileLink}>
                   Log in
                 </NavLink>
+
                 <Link
                   to="/register"
                   className="mt-2 block rounded-lg bg-[#0f4c5c] px-3 py-2.5 text-center text-[15px] font-semibold text-white hover:bg-[#0c3f4d]"
@@ -205,6 +263,7 @@ export default function MainLayout() {
         )}
       </nav>
 
+      {/* Page Content */}
       <main className="mx-auto max-w-7xl px-4 py-8">
         <Outlet />
       </main>
