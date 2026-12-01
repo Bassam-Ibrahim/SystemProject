@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom';
 import { useItems } from '../../context/ItemsContext';
 import { formatDate } from '../../data/constants';
 import { ItemImage, StatusBadge, TypeBadge } from '../../components/user/ItemCard';
+import ImageUpload from '../../components/user/ImageUpload';
 
 export default function CartPage() {
   const { selectedIds, getItem, removeSelected, clearSelected, submitClaim } = useItems();
   const [note, setNote] = useState('');
+  const [evidence, setEvidence] = useState('');
   const [submittedCount, setSubmittedCount] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -19,9 +21,10 @@ export default function CartPage() {
 
     try {
       const count = selected.length;
-      await submitClaim(note.trim());
+      await submitClaim(note.trim(), evidence);
       setSubmittedCount(count);
       setNote('');
+      setEvidence('');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -32,9 +35,9 @@ export default function CartPage() {
   if (submittedCount > 0 && selected.length === 0) {
     return (
       <div className="mx-auto max-w-md rounded-xl border border-emerald-200 bg-emerald-50 px-6 py-14 text-center">
-        <h1 className="text-lg font-semibold text-emerald-900">Claim submitted</h1>
+        <h1 className="text-lg font-semibold text-emerald-900">Submitted</h1>
         <p className="mt-1 text-sm text-emerald-800">
-          We received your claim for {submittedCount} item{submittedCount > 1 ? 's' : ''}. You will be
+          We received your request for {submittedCount} item{submittedCount > 1 ? 's' : ''}. You will be
           contacted after it is reviewed.
         </p>
         <Link
@@ -52,7 +55,8 @@ export default function CartPage() {
       <div className="mx-auto max-w-md rounded-xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
         <h1 className="text-lg font-semibold text-[#0c3f4d]">No selected items</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Open a found item and choose "This might be mine" to add it here.
+          Open a found item and choose "This might be mine", or a lost item and choose "I found
+          this", to add it here.
         </p>
         <Link
           to="/items"
@@ -70,7 +74,7 @@ export default function CartPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#0c3f4d]">Selected items</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Review the items you think are yours before sending your claim.
+            Review the items before sending them to the staff for verification.
           </p>
         </div>
         <button
@@ -128,7 +132,7 @@ export default function CartPage() {
         </ul>
 
         <aside className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-lg font-semibold text-[#0c3f4d]">Your claim</h2>
+          <h2 className="text-lg font-semibold text-[#0c3f4d]">Send for review</h2>
           <p className="text-sm text-slate-600">
             {selected.length} item{selected.length > 1 ? 's' : ''} selected
           </p>
@@ -143,9 +147,17 @@ export default function CartPage() {
               maxLength={300}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Describe something only the owner would know"
+              placeholder="Describe something only the owner would know, or where you found the item"
               className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-[15px] text-[#12262c] outline-none placeholder:text-slate-400 focus:border-[#0f4c5c] focus:ring-2 focus:ring-[#0f4c5c]/25"
             />
+          </div>
+
+          <div>
+            <ImageUpload value={evidence} onChange={setEvidence} label="Evidence photo" />
+            <p className="mt-1.5 text-xs text-slate-500">
+              A photo helps the staff verify your request: proof that the item is yours, or a photo
+              of the item you found.
+            </p>
           </div>
 
           {error && (
@@ -160,7 +172,7 @@ export default function CartPage() {
             disabled={submitting}
             className="h-11 w-full rounded-lg bg-[#e8a23a] text-[15px] font-semibold text-[#2b1d03] transition-colors hover:bg-[#d8932a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e8a23a]/60 disabled:opacity-60"
           >
-            {submitting ? 'Submitting...' : 'Submit claim'}
+            {submitting ? 'Submitting...' : 'Submit'}
           </button>
         </aside>
       </div>

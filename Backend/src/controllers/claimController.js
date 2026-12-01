@@ -1,17 +1,25 @@
 const Item = require('../models/Item');
 const Claim = require('../models/Claim');
-const { isValidId } = require('../utils/helpers');
+const { isValidId, isOwnUploadedImage } = require('../utils/helpers');
 const { serializeMyClaim } = require('../utils/serializers');
 
 const fail = (res, status, message) =>
   res.status(status).json({ success: false, message });
 
-// POST /api/claims   body: { itemIds: [..], note?: "..." }
+// A post can receive claims while it is approved and still waiting:
+//  - FOUND post  (status found)   -> "This might be mine"  (ownership claim)
+//  - LOST post   (status missing) -> "I found this"        (found report)
+const isClaimable = (item) =>
+  item.reviewStatus === 'approved' &&
+  ((item.type === 'found' && item.status === 'found') ||
+    (item.type === 'lost' && item.status === 'missing'));
+
+// POST /api/claims   body: { itemIds: [..], note?: "...", evidenceImage?: "/uploads/items/..." }
 // One claim document is created for every selected item.
 const createClaims = async (req, res) => {
   try {
     const userId = req.user.userId;
-    const { itemIds, note } = req.body || {};
+    const { itemIds, note, evidenceImage } = req.body || {};
 
     if (!Array.isArray(itemIds) || itemIds.length === 0 || itemIds.length > 20) {
       return fail(res, 400, 'Select between 1 and 20 items');
@@ -33,6 +41,16 @@ const createClaims = async (req, res) => {
       }
     }
 
+    let evidenceUrl = '';
+
+    if (evidenceImage !== undefined && evidenceImage !== null && evidenceImage !== '') {
+      if (!isOwnUploadedImage(evidenceImage, userId)) {
+        return fail(res, 400, 'Invalid evidence image');
+      }
+
+      evidenceUrl = evidenceImage;
+    }
+
     const items = await Item.find({ _id: { $in: uniqueIds } });
 
     if (items.length !== uniqueIds.length) {
@@ -41,16 +59,11 @@ const createClaims = async (req, res) => {
 
     for (const item of items) {
       if (String(item.user) === userId) {
-        return fail(res, 400, 'You cannot claim your own post');
+        return fail(res, 400, 'You cannot send a claim on your own post');
       }
 
-      const claimable =
-        item.type === 'found' &&
-        item.status === 'found' &&
-        item.reviewStatus === 'approved';
-
-      if (!claimable) {
-        return fail(res, 400, `"${item.title}" is not available for claims`);
+      if (!isClaimable(item)) {
+        return fail(res, 400, `"${item.title}" is no longer available`);
       }
     }
 
@@ -63,7 +76,7 @@ const createClaims = async (req, res) => {
     if (existing.length > 0) {
       const duplicate = items.find((item) => String(item._id) === String(existing[0].item));
 
-      return fail(res, 409, `You already have a pending claim for "${duplicate.title}"`);
+      return fail(res, 409, `You already have a pending request for "${duplicate.title}"`);
     }
 
     const claims = await Claim.insertMany(
@@ -71,12 +84,13 @@ const createClaims = async (req, res) => {
         item: itemId,
         claimant: userId,
         proofDescription: noteText,
+        evidenceImage: evidenceUrl,
       }))
     );
 
     return res.status(201).json({
       success: true,
-      message: `Claim submitted for ${claims.length} item${claims.length > 1 ? 's' : ''}`,
+      message: `Submitted for ${claims.length} item${claims.length > 1 ? 's' : ''}`,
       count: claims.length,
       claims: claims.map((claim) => ({
         id: String(claim._id),
@@ -97,7 +111,7 @@ const createClaims = async (req, res) => {
 const getMyClaims = async (req, res) => {
   try {
     const claims = await Claim.find({ claimant: req.user.userId })
-      .populate('item', 'title category location imageUrl status')
+      .populate('item', 'title type category location imageUrl status')
       .sort({ createdAt: -1 })
       .lean();
 

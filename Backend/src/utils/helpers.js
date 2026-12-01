@@ -6,6 +6,12 @@ const ITEM_IMAGE_URL_REGEX = /^\/uploads\/items\/[A-Za-z0-9._-]+$/;
 
 const ITEM_UPLOADS_DIR = path.join(__dirname, '../../uploads/items');
 
+// An image path is accepted only if it was uploaded by the same user (the user id is part of the file name)
+const isOwnUploadedImage = (url, userId) =>
+  typeof url === 'string' &&
+  ITEM_IMAGE_URL_REGEX.test(url) &&
+  url.startsWith(`/uploads/items/item-${userId}-`);
+
 // Strict 24-hex check (mongoose isValid() also accepts any 12 character string)
 const isValidId = (id) => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id);
 
@@ -51,6 +57,7 @@ const hasImageSignature = (filePath) => {
 
 module.exports = {
   ITEM_IMAGE_URL_REGEX,
+  isOwnUploadedImage,
   isValidId,
   escapeRegex,
   queryString,

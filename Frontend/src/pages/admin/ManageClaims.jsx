@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
+import { assetUrl } from '../../api/client';
 import { fetchAdminClaims, reviewAdminClaim } from '../../api/adminApi';
 
 function Icon({ name, size = 20, className = '' }) {
@@ -82,6 +83,9 @@ function Icon({ name, size = 20, className = '' }) {
   );
 }
 
+const claimKindLabel = (claim) =>
+  claim.claimKind === 'found-report' ? 'Found report' : 'Ownership claim';
+
 const statusLabels = {
   pending: 'Pending Review',
   approved: 'Approved',
@@ -137,7 +141,7 @@ function ClaimDetailsModal({ claim, onClose }) {
         <div className="flex items-start justify-between">
           <div>
             <h2 className="text-xl font-bold text-[#0f4c5c]">
-              Ownership Claim Details
+              Claim Details
             </h2>
             <p className="mt-1 text-sm text-slate-500">
               Review claimant information and submitted evidence.
@@ -218,9 +222,9 @@ function ClaimDetailsModal({ claim, onClose }) {
             </div>
 
             <div>
-              <p className="text-xs text-slate-400">Post Type</p>
-              <p className="mt-1 text-sm font-semibold capitalize text-slate-700">
-                {claim.postType}
+              <p className="text-xs text-slate-400">Claim Type</p>
+              <p className="mt-1 text-sm font-semibold text-slate-700">
+                {claimKindLabel(claim)}
               </p>
             </div>
 
@@ -259,7 +263,7 @@ function ClaimDetailsModal({ claim, onClose }) {
           {claim.evidenceType === 'image' && claim.evidence ? (
             <img
               src={claim.evidence}
-              alt="Ownership evidence"
+              alt="Claim evidence"
               className="mt-4 max-h-64 w-full rounded-lg border border-slate-200 bg-white object-contain"
             />
           ) : claim.evidenceType === 'image' ? (
@@ -295,14 +299,17 @@ function ConfirmModal({ action, claim, onConfirm, onCancel }) {
 
   const content = {
     approve: {
-      title: 'Approve Ownership Claim',
-      message: `Are you sure that ${claim.claimant} has provided sufficient evidence to claim "${claim.itemTitle}"?`,
+      title: 'Approve Claim',
+      message:
+        claim.claimKind === 'found-report'
+          ? `Are you sure that ${claim.claimant} found "${claim.itemTitle}"? The lost post will be marked as found.`
+          : `Are you sure that ${claim.claimant} has provided sufficient evidence to claim "${claim.itemTitle}"? The item will be marked as returned.`,
       button: 'Approve Claim',
       color: 'bg-emerald-600 hover:bg-emerald-700',
     },
     reject: {
-      title: 'Reject Ownership Claim',
-      message: `Are you sure you want to reject ${claim.claimant}'s ownership claim for "${claim.itemTitle}"?`,
+      title: 'Reject Claim',
+      message: `Are you sure you want to reject ${claim.claimant}'s request for "${claim.itemTitle}"?`,
       button: 'Reject Claim',
       color: 'bg-red-600 hover:bg-red-700',
     },
@@ -365,7 +372,15 @@ export default function ManageClaims() {
     setLoadError('');
 
     try {
-      setClaims(await fetchAdminClaims());
+      const list = await fetchAdminClaims();
+
+      // Evidence photos come from the backend as /uploads/items/x.jpg
+      setClaims(
+        list.map((claim) => ({
+          ...claim,
+          evidence: claim.evidenceType === 'image' ? assetUrl(claim.evidence) : claim.evidence,
+        }))
+      );
     } catch (error) {
       setLoadError(error.message);
     } finally {
@@ -428,8 +443,8 @@ export default function ManageClaims() {
 
       showToast(
         action === 'approve'
-          ? 'Ownership claim approved successfully.'
-          : 'Ownership claim rejected successfully.'
+          ? 'Claim approved successfully.'
+          : 'Claim rejected successfully.'
       );
     } catch (error) {
       showToast(error.message);
@@ -443,11 +458,11 @@ export default function ManageClaims() {
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-[#0f4c5c]">
-            Ownership Claims
+            Claims & Found Reports
           </h1>
 
           <p className="mt-2 text-sm text-slate-500">
-            Review ownership requests and verify submitted evidence.
+            Review ownership claims and found reports, and verify the submitted evidence.
           </p>
         </div>
 
@@ -503,7 +518,7 @@ export default function ManageClaims() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-bold text-slate-800">
-                All Ownership Claims
+                All Claims
               </h2>
 
               <p className="mt-1 text-sm text-slate-500">
@@ -608,7 +623,7 @@ export default function ManageClaims() {
                     </p>
 
                     <p className="mt-1 text-xs text-slate-500">
-                      {claim.category}
+                      {claim.category} · {claimKindLabel(claim)}
                     </p>
                   </td>
 

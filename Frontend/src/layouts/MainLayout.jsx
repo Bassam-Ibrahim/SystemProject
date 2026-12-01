@@ -100,7 +100,7 @@ export default function MainLayout() {
             </LinkComponent>
 
             <LinkComponent to="/admin/claims" className={linkClass}>
-              Ownership Claims
+              Claims
             </LinkComponent>
           </>
         ) : (

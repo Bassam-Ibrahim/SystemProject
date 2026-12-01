@@ -11,9 +11,10 @@ export const updateItemRequest = async (id, values) =>
 
 export const deleteItemRequest = (id) => apiRequest(`/items/${id}`, { method: 'DELETE' });
 
-// One claim is created for each selected item
-export const submitClaims = (itemIds, note) =>
-  apiRequest('/claims', { method: 'POST', body: { itemIds, note } });
+// One claim is created for each selected item.
+// Found post -> ownership claim. Lost post -> "I found this" report.
+export const submitClaims = (itemIds, note, evidenceImage) =>
+  apiRequest('/claims', { method: 'POST', body: { itemIds, note, evidenceImage } });
 
 export const fetchReviews = async () => (await apiRequest('/reviews')).reviews;
 

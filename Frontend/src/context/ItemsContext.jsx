@@ -113,10 +113,10 @@ export function ItemsProvider({ children }) {
 
   const clearSelected = useCallback(() => setSelectedIds([]), []);
 
-  // Send the ownership claim for all selected items
+  // Send the claim / found report for all selected items (optional note + evidence photo)
   const submitClaim = useCallback(
-    async (note) => {
-      const result = await submitClaims(selectedIds, note);
+    async (note, evidenceImage) => {
+      const result = await submitClaims(selectedIds, note, evidenceImage);
       setSelectedIds([]);
       return result;
     },

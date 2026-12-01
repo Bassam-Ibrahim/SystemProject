@@ -6,8 +6,11 @@ const claimSchema = new mongoose.Schema(
     item: { type: mongoose.Schema.Types.ObjectId, ref: 'Item', required: true },
     claimant: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
 
-    // The optional note written in the cart ("something only the owner would know")
+    // The optional note written in the cart
     proofDescription: { type: String, default: '', trim: true, maxlength: 300 },
+
+    // Optional photo that supports the claim (e.g. proof of ownership, or a photo of the item the finder has)
+    evidenceImage: { type: String, default: '' },
 
     status: { type: String, enum: REVIEW_STATUSES, default: 'pending' },
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },

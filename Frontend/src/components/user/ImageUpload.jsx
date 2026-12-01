@@ -5,7 +5,7 @@ import { assetUrl } from '../../api/client';
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_SIZE = 5 * 1024 * 1024;
 
-export default function ImageUpload({ value, onChange }) {
+export default function ImageUpload({ value, onChange, label = 'Image' }) {
   const inputRef = useRef(null);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -43,7 +43,7 @@ export default function ImageUpload({ value, onChange }) {
   return (
     <div>
       <span className="mb-1.5 block text-[15px] font-medium text-slate-800">
-        Image <span className="font-normal text-slate-500">(optional)</span>
+        {label} <span className="font-normal text-slate-500">(optional)</span>
       </span>
 
       <input

@@ -1,7 +1,8 @@
 const Item = require('../models/Item');
 const Claim = require('../models/Claim');
 const User = require('../models/User');
-const { isValidId, removeItemImage } = require('../utils/helpers');
+const { isValidId } = require('../utils/helpers');
+const { deleteClaimsForItem, removeImageIfUnused } = require('../utils/cleanup');
 const { serializeAdminPost, serializeAdminClaim } = require('../utils/serializers');
 
 const fail = (res, status, message) =>
@@ -83,10 +84,10 @@ const deletePost = async (req, res) => {
 
     if (!item) return fail(res, 404, 'Post not found');
 
-    await Claim.deleteMany({ item: item._id });
+    await deleteClaimsForItem(item._id);
     await item.deleteOne();
 
-    removeItemImage(item.imageUrl);
+    await removeImageIfUnused(item.imageUrl);
 
     return res.status(200).json({ success: true, message: 'Post deleted successfully' });
   } catch (error) {
@@ -114,7 +115,9 @@ const getAllClaims = async (req, res) => {
 };
 
 // PATCH /api/admin/claims/:id/approve
-// Approving a claim marks the item as returned and rejects the other pending claims on it.
+// - Ownership claim (found post): the item becomes "returned".
+// - Found report (lost post): the item becomes "found".
+// The other pending claims on the same post are rejected automatically.
 const approveClaim = async (req, res) => {
   try {
     const { id } = req.params;
@@ -133,8 +136,11 @@ const approveClaim = async (req, res) => {
 
     if (!item) return fail(res, 404, 'The claimed post no longer exists');
 
-    if (item.status === 'returned') {
-      return fail(res, 400, 'This item has already been returned to its owner');
+    const alreadyResolved =
+      item.type === 'found' ? item.status !== 'found' : item.status !== 'missing';
+
+    if (alreadyResolved) {
+      return fail(res, 400, 'This post has already been resolved');
     }
 
     const now = new Date();
@@ -144,7 +150,7 @@ const approveClaim = async (req, res) => {
     claim.reviewedAt = now;
     await claim.save();
 
-    item.status = 'returned';
+    item.status = item.type === 'found' ? 'returned' : 'found';
     await item.save();
 
     await Claim.updateMany(

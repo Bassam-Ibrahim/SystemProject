@@ -1,5 +1,4 @@
 const Item = require('../models/Item');
-const Claim = require('../models/Claim');
 const {
   CATEGORIES,
   ITEM_TYPES,
@@ -12,8 +11,8 @@ const {
   isValidId,
   escapeRegex,
   queryString,
-  removeItemImage,
 } = require('../utils/helpers');
+const { deleteClaimsForItem, removeImageIfUnused } = require('../utils/cleanup');
 const { serializeItem, toDateString } = require('../utils/serializers');
 
 const fail = (res, status, message) =>
@@ -239,9 +238,12 @@ const updateItem = async (req, res) => {
 
     if (error) return fail(res, 400, error);
 
-    // The status can only move inside the allowed list of the post type
-    if (body.status !== undefined && !STATUS_BY_TYPE[item.type].includes(body.status)) {
-      return fail(res, 400, `Status must be one of: ${STATUS_BY_TYPE[item.type].join(', ')}`);
+    // Found posts: the owner can switch between found / returned.
+    // Lost posts: the status is controlled by the system (missing -> found when a finder report is approved).
+    const canChangeStatus = item.type === 'found' && body.status !== undefined;
+
+    if (canChangeStatus && !STATUS_BY_TYPE.found.includes(body.status)) {
+      return fail(res, 400, `Status must be one of: ${STATUS_BY_TYPE.found.join(', ')}`);
     }
 
     // If the content really changed, the post goes back to admin review
@@ -255,7 +257,7 @@ const updateItem = async (req, res) => {
 
     Object.assign(item, data); // "type" and "user" are never changed
 
-    if (body.status !== undefined) item.status = body.status;
+    if (canChangeStatus) item.status = body.status;
 
     if (contentChanged) {
       item.reviewStatus = 'pending';
@@ -266,7 +268,7 @@ const updateItem = async (req, res) => {
     await item.save();
 
     if (data.imageUrl !== undefined && oldImage && oldImage !== item.imageUrl) {
-      removeItemImage(oldImage);
+      await removeImageIfUnused(oldImage);
     }
 
     await item.populate('user', 'fullName email');
@@ -301,10 +303,10 @@ const deleteItem = async (req, res) => {
       return fail(res, 403, 'You can only delete your own posts');
     }
 
-    await Claim.deleteMany({ item: item._id });
+    await deleteClaimsForItem(item._id);
     await item.deleteOne();
 
-    removeItemImage(item.imageUrl);
+    await removeImageIfUnused(item.imageUrl);
 
     return res.status(200).json({ success: true, message: 'Post deleted successfully' });
   } catch (error) {

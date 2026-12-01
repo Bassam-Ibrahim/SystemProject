@@ -38,16 +38,22 @@ const serializeReview = (review) => ({
   createdAt: review.createdAt,
 });
 
+// Claim on a FOUND post = ownership claim. Claim on a LOST post = "I found it" report.
+const claimKindOf = (item) => (item?.type === 'lost' ? 'found-report' : 'ownership');
+
 const serializeMyClaim = (claim) => ({
   id: String(claim._id),
   status: claim.status,
   note: claim.proofDescription,
+  evidenceImage: claim.evidenceImage || '',
+  claimKind: claimKindOf(claim.item),
   createdAt: claim.createdAt,
   item:
     claim.item && claim.item.title !== undefined
       ? {
           id: idOf(claim.item),
           title: claim.item.title,
+          type: claim.item.type,
           category: claim.item.category,
           location: claim.item.location,
           imageUrl: claim.item.imageUrl || '',
@@ -75,6 +81,7 @@ const serializeAdminPost = (item) => ({
 
 const serializeAdminClaim = (claim) => {
   const note = claim.proofDescription || '';
+  const image = claim.evidenceImage || '';
 
   return {
     id: String(claim._id),
@@ -83,14 +90,16 @@ const serializeAdminClaim = (claim) => {
     phone: claim.claimant?.phone || '',
     itemTitle: claim.item?.title || 'Deleted item',
     postType: claim.item?.type || '',
+    claimKind: claimKindOf(claim.item),
     postOwner: claim.item?.user?.fullName || 'Unknown',
     category: claim.item?.category || '',
     location: claim.item?.location || '',
     submittedAt: claim.createdAt,
     status: claim.status,
     description: note || 'No description provided.',
-    evidenceType: 'text',
-    evidence: note || 'The claimant did not add a note.',
+    // With a photo the evidence box shows the image, otherwise it shows the note
+    evidenceType: image ? 'image' : 'text',
+    evidence: image || note || 'The claimant did not add a note.',
   };
 };
 

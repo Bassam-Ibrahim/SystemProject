@@ -46,7 +46,11 @@ export default function ItemDetails() {
 
   const owner = isOwner(item);
   const isSelected = selectedIds.includes(item.id);
-  const canSelect = !owner && item.type === 'found' && item.status === 'found';
+  // Found post -> "This might be mine". Lost post -> "I found this".
+  const canSelect =
+    !owner &&
+    ((item.type === 'found' && item.status === 'found') ||
+      (item.type === 'lost' && item.status === 'missing'));
 
   const handleDelete = async () => {
     try {
@@ -127,7 +131,11 @@ export default function ItemDetails() {
                     : 'bg-[#e8a23a] text-[#2b1d03] hover:bg-[#d8932a]'
                 }`}
               >
-                {isSelected ? 'Remove from selected items' : 'This might be mine'}
+                {isSelected
+                  ? 'Remove from selected items'
+                  : item.type === 'lost'
+                    ? 'I found this'
+                    : 'This might be mine'}
               </button>
             )}
 
@@ -159,7 +167,7 @@ export default function ItemDetails() {
           {!owner && !canSelect && (
             <p className="mt-6 text-sm text-slate-500">
               {item.type === 'lost'
-                ? 'If you have seen this item, contact the owner using the email above.'
+                ? 'This item has already been found.'
                 : 'This item is no longer waiting for an owner.'}
             </p>
           )}

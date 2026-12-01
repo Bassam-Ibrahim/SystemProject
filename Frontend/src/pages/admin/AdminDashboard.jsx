@@ -129,7 +129,7 @@ const quickActions = [
     icon: 'posts',
   },
   {
-    title: 'Ownership Claims',
+    title: 'Claims',
     description: 'Review submitted ownership evidence.',
     path: '/admin/claims',
     icon: 'claims',

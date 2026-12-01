@@ -17,6 +17,8 @@ const ITEM_TYPES = ['lost', 'found'];
 // Item progress status (what the user sees on the cards)
 const ITEM_STATUSES = ['missing', 'found', 'returned'];
 
+// Statuses a user can choose for his own post. Lost posts are controlled by the system:
+// missing -> found (when an admin approves a finder report)
 const STATUS_BY_TYPE = {
   lost: ['missing'],
   found: ['found', 'returned'],
