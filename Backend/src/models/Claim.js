@@ -1,20 +1,68 @@
+
 const mongoose = require('mongoose');
 const { REVIEW_STATUSES } = require('../utils/constants');
 
 const claimSchema = new mongoose.Schema(
   {
-    item: { type: mongoose.Schema.Types.ObjectId, ref: 'Item', required: true },
-    claimant: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    item: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Item',
+      required: true,
+    },
 
-    // The optional note written in the cart
-    proofDescription: { type: String, default: '', trim: true, maxlength: 300 },
+    claimant: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
 
-    // Optional photo that supports the claim (e.g. proof of ownership, or a photo of the item the finder has)
-    evidenceImage: { type: String, default: '' },
+    proofDescription: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 300,
+    },
 
-    status: { type: String, enum: REVIEW_STATUSES, default: 'pending' },
-    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    reviewedAt: { type: Date, default: null },
+    evidenceImage: {
+      type: String,
+      default: '',
+    },
+
+    // Admin decision: pending | approved | rejected
+    status: {
+      type: String,
+      enum: REVIEW_STATUSES,
+      default: 'pending',
+    },
+
+    reviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+
+    reviewedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // Confirmation by the original post owner
+    postOwnerConfirmedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // Confirmation by the person who submitted the claim
+    claimantConfirmedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // Set only after both parties confirm
+    completedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

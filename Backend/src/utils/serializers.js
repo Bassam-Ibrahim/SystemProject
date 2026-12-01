@@ -1,15 +1,18 @@
+
 // Convert database documents into the exact shape the React pages expect.
 
 const toDateString = (value) =>
   value ? new Date(value).toISOString().slice(0, 10) : '';
 
-const idOf = (value) => String(value && value._id ? value._id : value);
+const idOf = (value) =>
+  String(value && value._id ? value._id : value);
 
 // ----- User side -----
 
 const serializeItem = (item) => {
   const owner = item.user;
-  const populated = owner && typeof owner === 'object' && owner.fullName !== undefined;
+  const populated =
+    owner && typeof owner === 'object' && owner.fullName !== undefined;
 
   return {
     id: String(item._id),
@@ -17,14 +20,22 @@ const serializeItem = (item) => {
     description: item.description,
     category: item.category,
     type: item.type,
-    status: item.status, // missing | found | returned
-    reviewStatus: item.reviewStatus, // pending | approved | rejected (admin moderation)
+    status: item.status,
+    reviewStatus: item.reviewStatus,
     location: item.location,
     date: toDateString(item.date),
     imageUrl: item.imageUrl || '',
     owner: populated
-      ? { id: idOf(owner), fullName: owner.fullName, email: owner.email }
-      : { id: idOf(owner), fullName: '', email: '' },
+      ? {
+          id: idOf(owner),
+          fullName: owner.fullName,
+          email: owner.email,
+        }
+      : {
+          id: idOf(owner),
+          fullName: '',
+          email: '',
+        },
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
   };
@@ -34,42 +45,104 @@ const serializeReview = (review) => ({
   id: String(review._id),
   rating: review.rating,
   comment: review.comment,
-  author: { fullName: review.author?.fullName || 'Anonymous' },
+  author: {
+    fullName: review.author?.fullName || 'Anonymous',
+  },
   createdAt: review.createdAt,
 });
 
-// Claim on a FOUND post = ownership claim. Claim on a LOST post = "I found it" report.
-const claimKindOf = (item) => (item?.type === 'lost' ? 'found-report' : 'ownership');
+// Claim on a FOUND post = ownership claim.
+// Claim on a LOST post = "I found it" report.
+const claimKindOf = (item) =>
+  item?.type === 'lost' ? 'found-report' : 'ownership';
 
-const serializeMyClaim = (claim) => ({
-  id: String(claim._id),
-  status: claim.status,
-  note: claim.proofDescription,
-  evidenceImage: claim.evidenceImage || '',
-  claimKind: claimKindOf(claim.item),
-  createdAt: claim.createdAt,
-  item:
-    claim.item && claim.item.title !== undefined
+// Used by My Claims page.
+// Both the claimant and the original post owner can see the claim.
+const serializeMyClaim = (claim, currentUserId) => {
+  const item = claim.item;
+  const claimant = claim.claimant;
+  const postOwner = item?.user;
+
+  const claimantId = claimant?._id
+    ? String(claimant._id)
+    : String(claimant || '');
+
+  const postOwnerId = postOwner?._id
+    ? String(postOwner._id)
+    : String(postOwner || '');
+
+  const isClaimant = claimantId === String(currentUserId);
+  const isPostOwner = postOwnerId === String(currentUserId);
+
+  const myConfirmation = isClaimant
+    ? claim.claimantConfirmedAt
+    : claim.postOwnerConfirmedAt;
+
+  const bothConfirmed =
+    Boolean(claim.claimantConfirmedAt) &&
+    Boolean(claim.postOwnerConfirmedAt);
+
+  return {
+    id: String(claim._id),
+    status: claim.status,
+    note: claim.proofDescription || '',
+    evidenceImage: claim.evidenceImage || '',
+    claimKind: claimKindOf(item),
+    createdAt: claim.createdAt,
+
+    role: isClaimant ? 'claimant' : 'post-owner',
+    isClaimant,
+    isPostOwner,
+
+    canConfirmReturn:
+      claim.status === 'approved' &&
+      !claim.completedAt &&
+      !myConfirmation &&
+      (isClaimant || isPostOwner),
+
+    claimantConfirmedAt: claim.claimantConfirmedAt || null,
+    postOwnerConfirmedAt: claim.postOwnerConfirmedAt || null,
+    completedAt: claim.completedAt || null,
+    bothConfirmed,
+
+    claimant: claimant && claimant.fullName
       ? {
-          id: idOf(claim.item),
-          title: claim.item.title,
-          type: claim.item.type,
-          category: claim.item.category,
-          location: claim.item.location,
-          imageUrl: claim.item.imageUrl || '',
-          status: claim.item.status,
+          id: claimantId,
+          fullName: claimant.fullName,
+          phone: claimant.phone || '',
         }
       : null,
-});
 
-// ----- Admin side (matches ManagePosts.jsx / ManageClaims.jsx) -----
+    postOwner: postOwner && postOwner.fullName
+      ? {
+          id: postOwnerId,
+          fullName: postOwner.fullName,
+          phone: postOwner.phone || '',
+        }
+      : null,
+
+    item: item && item.title !== undefined
+      ? {
+          id: idOf(item),
+          title: item.title,
+          type: item.type,
+          category: item.category,
+          location: item.location,
+          imageUrl: item.imageUrl || '',
+          status: item.status,
+        }
+      : null,
+  };
+};
+
+// ----- Admin side -----
 
 const serializeAdminPost = (item) => ({
   id: String(item._id),
   title: item.title,
   category: item.category,
   type: item.type,
-  status: item.reviewStatus, // the admin table filters by moderation status
+  status: item.reviewStatus,
   itemStatus: item.status,
   owner: item.user?.fullName || 'Unknown',
   email: item.user?.email || '',
@@ -97,9 +170,18 @@ const serializeAdminClaim = (claim) => {
     submittedAt: claim.createdAt,
     status: claim.status,
     description: note || 'No description provided.',
-    // With a photo the evidence box shows the image, otherwise it shows the note
     evidenceType: image ? 'image' : 'text',
     evidence: image || note || 'The claimant did not add a note.',
+
+    postOwnerConfirmedAt: claim.postOwnerConfirmedAt || null,
+    claimantConfirmedAt: claim.claimantConfirmedAt || null,
+    completedAt: claim.completedAt || null,
+
+    returnStatus: claim.completedAt
+      ? 'completed'
+      : claim.status === 'approved'
+        ? 'waiting-for-confirmation'
+        : claim.status,
   };
 };
 

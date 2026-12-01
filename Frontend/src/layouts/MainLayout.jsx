@@ -67,6 +67,8 @@ function Badge({ count }) {
   );
 }
 
+// ================= NOTIFICATION BELL =================
+
 function NotificationBell() {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -177,6 +179,7 @@ function NotificationBell() {
               <h3 className="font-semibold text-slate-800">
                 Notifications
               </h3>
+
               <p className="text-xs text-slate-500">
                 {unreadCount} unread
               </p>
@@ -198,6 +201,7 @@ function NotificationBell() {
                 <p className="text-sm font-medium text-slate-600">
                   No notifications yet
                 </p>
+
                 <p className="mt-1 text-xs text-slate-400">
                   New updates will appear here.
                 </p>
@@ -212,7 +216,9 @@ function NotificationBell() {
                     type="button"
                     onClick={() => handleRead(notification)}
                     className={`block w-full border-b border-slate-100 px-4 py-3 text-left transition-colors hover:bg-slate-50 ${
-                      !notification.isRead ? 'bg-[#f0f7f8]' : 'bg-white'
+                      !notification.isRead
+                        ? 'bg-[#f0f7f8]'
+                        : 'bg-white'
                     }`}
                   >
                     <div className="flex items-start gap-2">
@@ -243,7 +249,9 @@ function NotificationBell() {
 
                         <p className="mt-2 text-[11px] text-slate-400">
                           {notification.createdAt
-                            ? new Date(notification.createdAt).toLocaleString()
+                            ? new Date(
+                                notification.createdAt
+                              ).toLocaleString()
                             : ''}
                         </p>
                       </div>
@@ -259,6 +267,8 @@ function NotificationBell() {
   );
 }
 
+// ================= MAIN LAYOUT =================
+
 export default function MainLayout() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -272,6 +282,7 @@ export default function MainLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const isAdmin = accountType === 'admin';
+
   const canReceiveNotifications =
     accountType === 'student' || accountType === 'staff';
 
@@ -317,6 +328,10 @@ export default function MainLayout() {
               Items
             </LinkComponent>
 
+            <LinkComponent to="/my-claims" className={linkClass}>
+              My Claims
+            </LinkComponent>
+
             <LinkComponent to="/cart" className={linkClass}>
               Selected
               <Badge count={selectedIds.length} />
@@ -345,6 +360,7 @@ export default function MainLayout() {
         className="sticky top-0 z-50 border-b border-slate-200 bg-white"
       >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+
           {/* Logo */}
           <Link
             to="/"

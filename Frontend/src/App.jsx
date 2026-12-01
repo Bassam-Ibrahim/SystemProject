@@ -19,6 +19,7 @@ import CreateItem from './pages/user/CreateItem';
 import EditItem from './pages/user/EditItem';
 import CartPage from './pages/user/CartPage';
 import ReviewsPage from './pages/user/ReviewsPage';
+import MyClaimsPage from './pages/user/MyClaimsPage';
 
 // Admin Pages
 import AdminDashboard from './pages/admin/AdminDashboard';
@@ -59,7 +60,6 @@ function App() {
     <BrowserRouter>
       <ItemsProvider>
         <Routes>
-
           {/* All Pages Use the Same Main Layout */}
           <Route element={<MainLayout />}>
 
@@ -93,6 +93,9 @@ function App() {
               <Route path="/items/:id/edit" element={<EditItem />} />
               <Route path="/cart" element={<CartPage />} />
               <Route path="/reviews" element={<ReviewsPage />} />
+
+              {/* My Claims */}
+              <Route path="/my-claims" element={<MyClaimsPage />} />
             </Route>
 
             {/* Student Dashboard */}

@@ -5,6 +5,7 @@ const User = require('../models/User');
 const Notification = require('../models/Notification');
 
 const { isValidId } = require('../utils/helpers');
+
 const {
   deleteClaimsForItem,
   removeImageIfUnused,
@@ -16,7 +17,10 @@ const {
 } = require('../utils/serializers');
 
 const fail = (res, status, message) =>
-  res.status(status).json({ success: false, message });
+  res.status(status).json({
+    success: false,
+    message,
+  });
 
 const populateClaim = (query) =>
   query
@@ -51,6 +55,7 @@ const getAllPosts = async (req, res) => {
   }
 };
 
+// Approve or reject a post
 const reviewPost = (decision) => async (req, res) => {
   try {
     const { id } = req.params;
@@ -146,8 +151,8 @@ const getAllClaims = async (req, res) => {
 };
 
 // PATCH /api/admin/claims/:id/approve
-// Found report (lost post): notify the owner of the lost item.
-// Ownership claim (found post): notify the owner of the found post.
+// Admin approval does NOT mean the item has been returned.
+// Both parties must confirm the actual handover later.
 const approveClaim = async (req, res) => {
   try {
     const { id } = req.params;
@@ -184,21 +189,32 @@ const approveClaim = async (req, res) => {
       return fail(res, 400, 'This post has already been resolved');
     }
 
+    // Prevent approving a second claim for the same item.
+    const anotherApprovedClaim = await Claim.findOne({
+      item: item._id,
+      _id: { $ne: claim._id },
+      status: 'approved',
+    });
+
+    if (anotherApprovedClaim) {
+      return fail(
+        res,
+        409,
+        'Another claim has already been approved for this item'
+      );
+    }
+
     const now = new Date();
 
-    // Approve the claim
+    // Approve the claim only.
+    // Do NOT change item.status here.
     claim.status = 'approved';
     claim.reviewedBy = req.user.userId;
     claim.reviewedAt = now;
 
     await claim.save();
 
-    // Update the original item's status
-    item.status = item.type === 'found' ? 'returned' : 'found';
-
-    await item.save();
-
-    // Reject other pending claims on the same item
+    // Reject other pending claims on the same item.
     await Claim.updateMany(
       {
         item: item._id,
@@ -212,7 +228,7 @@ const approveClaim = async (req, res) => {
       }
     );
 
-    // Create notification for the owner of the original post
+    // Notify the owner of the original post.
     try {
       const isFoundReport = item.type === 'lost';
 
@@ -250,7 +266,8 @@ const approveClaim = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: 'Claim approved successfully',
+      message:
+        'Claim approved. Waiting for both parties to confirm the return.',
       claim: serializeAdminClaim(populated),
     });
   } catch (error) {
@@ -316,7 +333,9 @@ const getStats = async (req, res) => {
       latestPosts,
       latestClaims,
     ] = await Promise.all([
-      User.countDocuments({ accountType: userTypes }),
+      User.countDocuments({
+        accountType: userTypes,
+      }),
 
       User.countDocuments({
         accountType: userTypes,
@@ -333,7 +352,9 @@ const getStats = async (req, res) => {
         status: 'pending',
       }),
 
-      User.find({ accountType: userTypes })
+      User.find({
+        accountType: userTypes,
+      })
         .select('fullName accountType status createdAt')
         .sort({ createdAt: -1 })
         .limit(3)
