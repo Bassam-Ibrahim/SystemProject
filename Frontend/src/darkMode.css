@@ -218,3 +218,36 @@ html.dark body {
 .dark .peer:checked ~ .peer-checked\:text-\[\#0f4c5c\] {
   color: #9fe0ec;
 }
+
+/* Homepage Light Mode */
+html:not(.dark) .homepage-page {
+  background-color: #ffffff;
+  color: #0c3f4d;
+}
+
+html:not(.dark) .homepage-page section {
+  background-color: #ffffff;
+}
+
+/* Keep light cards white */
+html:not(.dark) .homepage-page .bg-white {
+  background-color: #ffffff;
+}
+/* Homepage Light Mode - Text Fix */
+html:not(.dark) .homepage-page {
+  color: #12262c;
+}
+
+html:not(.dark) .homepage-page h1,
+html:not(.dark) .homepage-page h2,
+html:not(.dark) .homepage-page h3,
+html:not(.dark) .homepage-page p,
+html:not(.dark) .homepage-page span {
+  color: #12262c;
+}
+
+/* Keep colored text */
+html:not(.dark) .homepage-page .text-\[\#0f7182\],
+html:not(.dark) .homepage-page .text-\[\#0f4c5c\] {
+  color: #0f7182;
+}
