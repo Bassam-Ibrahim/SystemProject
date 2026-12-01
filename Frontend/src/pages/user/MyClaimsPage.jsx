@@ -1,10 +1,13 @@
-
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+
 import {
   confirmClaimReturn,
   fetchMyClaims,
-} from '../../api/claimsApi';
+  fetchMyReviewedClaims,
+  submitTransactionReview,
+} from '../../api/itemsApi';
+
 import { assetUrl } from '../../api/client';
 
 const statusStyles = {
@@ -16,14 +19,15 @@ const statusStyles = {
 
 const formatDate = (value) => {
   if (!value) return 'Not confirmed yet';
-
   return new Date(value).toLocaleString();
 };
 
 function StatusBadge({ status }) {
   const label =
-    status === 'approved' ? 'APPROVED - AWAITING RETURN'
-      : status === 'completed' ? 'COMPLETED'
+    status === 'approved'
+      ? 'APPROVED - AWAITING RETURN'
+      : status === 'completed'
+        ? 'COMPLETED'
         : status?.toUpperCase() || 'UNKNOWN';
 
   return (
@@ -41,6 +45,7 @@ function ConfirmationRow({ label, confirmedAt }) {
   return (
     <div className="flex items-center justify-between gap-3 text-sm">
       <span className="text-slate-600">{label}</span>
+
       {confirmedAt ? (
         <span className="font-semibold text-green-700">
           Confirmed
@@ -56,16 +61,28 @@ function ConfirmationRow({ label, confirmedAt }) {
 
 export default function MyClaimsPage() {
   const [claims, setClaims] = useState([]);
+  const [reviewedClaimIds, setReviewedClaimIds] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
+
   const [confirmingId, setConfirmingId] = useState(null);
+  const [reviewingId, setReviewingId] = useState(null);
+
+  const [reviewForms, setReviewForms] = useState({});
 
   const loadClaims = useCallback(async () => {
     try {
       setError('');
-      const data = await fetchMyClaims();
-      setClaims(data);
+
+      const [claimsData, reviewedIds] = await Promise.all([
+        fetchMyClaims(),
+        fetchMyReviewedClaims(),
+      ]);
+
+      setClaims(claimsData);
+      setReviewedClaimIds(reviewedIds);
     } catch (err) {
       setError(err.message || 'Failed to load claims.');
     } finally {
@@ -96,9 +113,66 @@ export default function MyClaimsPage() {
         response.message || 'Your confirmation has been saved.'
       );
     } catch (err) {
-      setActionError(err.message || 'Could not confirm the return.');
+      setActionError(
+        err.message || 'Could not confirm the return.'
+      );
     } finally {
       setConfirmingId(null);
+    }
+  };
+
+  const handleReviewChange = (claimId, field, value) => {
+    setReviewForms((previous) => ({
+      ...previous,
+      [claimId]: {
+        rating: 5,
+        comment: '',
+        ...previous[claimId],
+        [field]: value,
+      },
+    }));
+  };
+
+  const handleSubmitReview = async (claimId) => {
+    const form = reviewForms[claimId] || {
+      rating: 5,
+      comment: '',
+    };
+
+    if (form.comment.trim().length < 5) {
+      setActionError(
+        'Your review must contain at least 5 characters.'
+      );
+      return;
+    }
+
+    try {
+      setReviewingId(claimId);
+      setActionError('');
+
+      await submitTransactionReview(claimId, {
+        rating: Number(form.rating),
+        comment: form.comment.trim(),
+      });
+
+      setReviewedClaimIds((previous) => [
+        ...previous,
+        claimId,
+      ]);
+
+      setReviewForms((previous) => ({
+        ...previous,
+        [claimId]: {
+          ...form,
+          submitted: true,
+        },
+      }));
+    } catch (err) {
+      setActionError(
+        err.message || 'Could not submit your review.'
+      );
+    } finally {
+      setReviewingId(null);
     }
   };
 
@@ -116,6 +190,7 @@ export default function MyClaimsPage() {
         <h1 className="text-3xl font-bold text-[#0f4c5c]">
           My Claims
         </h1>
+
         <p className="mt-2 text-sm text-slate-500">
           Follow your submitted requests and requests received on your posts.
         </p>
@@ -124,6 +199,7 @@ export default function MyClaimsPage() {
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
+
           <button
             type="button"
             onClick={loadClaims}
@@ -145,9 +221,11 @@ export default function MyClaimsPage() {
           <h2 className="text-lg font-semibold text-slate-700">
             No claims found
           </h2>
+
           <p className="mt-2 text-sm text-slate-500">
             Claims you submit or receive on your posts will appear here.
           </p>
+
           <Link
             to="/items"
             className="mt-5 inline-flex rounded-lg bg-[#0f4c5c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#0c3f4d]"
@@ -161,11 +239,22 @@ export default function MyClaimsPage() {
         {claims.map((claim) => {
           const item = claim.item;
           const isClaimant = claim.role === 'claimant';
+
           const otherPerson = isClaimant
             ? claim.postOwner
             : claim.claimant;
 
           const isCompleted = Boolean(claim.completedAt);
+
+          const hasReviewed = reviewedClaimIds.includes(
+            claim.id
+          );
+
+          const form = reviewForms[claim.id] || {
+            rating: 5,
+            comment: '',
+          };
+
           const displayStatus = isCompleted
             ? 'completed'
             : claim.status;
@@ -213,7 +302,9 @@ export default function MyClaimsPage() {
 
                 <div className="rounded-lg bg-slate-50 p-3">
                   <p className="text-xs font-semibold text-slate-500">
-                    {isClaimant ? 'Post owner' : 'Person who submitted the claim'}
+                    {isClaimant
+                      ? 'Post owner'
+                      : 'Person who submitted the claim'}
                   </p>
 
                   <p className="mt-1 font-semibold text-slate-800">
@@ -308,9 +399,79 @@ export default function MyClaimsPage() {
                 )}
 
                 {isCompleted && (
-                  <div className="rounded-lg bg-green-50 p-3 text-center text-sm font-semibold text-green-800">
-                    <span className="mr-2">✓</span>
-                    Return completed successfully.
+                  <div className="space-y-3 rounded-lg border border-green-200 bg-green-50 p-4">
+                    <div className="text-center text-sm font-semibold text-green-800">
+                      ✓ Return completed successfully.
+                    </div>
+
+                    {hasReviewed ? (
+                      <p className="text-center text-sm font-medium text-green-700">
+                        You have already reviewed this participant. Thank you!
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        <div>
+                          <h3 className="font-semibold text-[#0f4c5c]">
+                            Rate your experience
+                          </h3>
+
+                          <p className="mt-1 text-sm text-slate-600">
+                            Share your experience with {otherPerson?.fullName || 'the other participant'}.
+                          </p>
+                        </div>
+
+                        <label className="block text-sm font-medium text-slate-700">
+                          Rating
+                        </label>
+
+                        <select
+                          value={form.rating}
+                          onChange={(event) =>
+                            handleReviewChange(
+                              claim.id,
+                              'rating',
+                              Number(event.target.value)
+                            )
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2"
+                        >
+                          {[5, 4, 3, 2, 1].map((number) => (
+                            <option key={number} value={number}>
+                              {number} Star{number > 1 ? 's' : ''}
+                            </option>
+                          ))}
+                        </select>
+
+                        <textarea
+                          value={form.comment}
+                          onChange={(event) =>
+                            handleReviewChange(
+                              claim.id,
+                              'comment',
+                              event.target.value
+                            )
+                          }
+                          maxLength={500}
+                          rows={3}
+                          placeholder="Write your review (at least 5 characters)..."
+                          className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm"
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() => handleSubmitReview(claim.id)}
+                          disabled={
+                            reviewingId === claim.id ||
+                            form.comment.trim().length < 5
+                          }
+                          className="w-full rounded-lg bg-[#0f4c5c] px-4 py-3 text-sm font-semibold text-white hover:bg-[#0c3f4d] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {reviewingId === claim.id
+                            ? 'Submitting...'
+                            : 'Submit Review'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 

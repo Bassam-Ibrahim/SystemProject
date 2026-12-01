@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 
 const API_URL = 'http://localhost:5000/api/users';
 const SERVER_URL = 'http://localhost:5000';
+const REVIEWS_API_URL = 'http://localhost:5000/api/reviews';
 
 const getSavedUser = () => {
   try {
@@ -21,6 +22,11 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+
+  // Reviews state
+  const [receivedReviews, setReceivedReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsError, setReviewsError] = useState('');
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -77,10 +83,43 @@ export default function Profile() {
 
         // Keep local user information synchronized
         const savedUser = getSavedUser() || {};
+
         localStorage.setItem(
           'user',
           JSON.stringify({ ...savedUser, ...profile })
         );
+
+        // Load reviews received by this user
+        const userId = profile._id || profile.id;
+
+        if (userId) {
+          setReviewsLoading(true);
+
+          try {
+            const reviewsResponse = await fetch(
+              `${REVIEWS_API_URL}/users/${userId}`,
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+              }
+            );
+
+            const reviewsResult = await reviewsResponse.json();
+
+            if (!reviewsResponse.ok) {
+              throw new Error(
+                reviewsResult.message || 'Failed to load reviews'
+              );
+            }
+
+            setReceivedReviews(reviewsResult.reviews || []);
+          } catch (reviewError) {
+            setReviewsError(reviewError.message);
+          } finally {
+            setReviewsLoading(false);
+          }
+        }
       } catch (err) {
         setError(err.message);
       } finally {
@@ -100,6 +139,14 @@ export default function Profile() {
     staff: 'University Staff',
     admin: 'System Administrator',
   }[user?.accountType] || 'User';
+
+  const averageRating =
+    receivedReviews.length > 0
+      ? receivedReviews.reduce(
+          (sum, review) => sum + review.rating,
+          0
+        ) / receivedReviews.length
+      : 0;
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -174,6 +221,7 @@ export default function Profile() {
       setUser(updatedUser);
 
       const savedUser = getSavedUser() || {};
+
       localStorage.setItem(
         'user',
         JSON.stringify({
@@ -623,6 +671,110 @@ export default function Profile() {
           </form>
         </div>
       </div>
+
+      {/* Trust & Reviews */}
+      {(isStudent || isStaff) && (
+        <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-[#0f7182]">
+                Community Reputation
+              </p>
+
+              <h2 className="mt-1 text-xl font-bold text-[#0c3f4d]">
+                Trust & Reviews
+              </h2>
+
+              <p className="mt-1 text-sm text-slate-500">
+                Feedback received after completed item handovers.
+              </p>
+            </div>
+
+            <div className="rounded-xl bg-[#f4f8f8] px-5 py-3 text-center">
+              <p className="text-3xl font-bold text-[#0c3f4d]">
+                {averageRating.toFixed(1)}
+                <span className="text-sm font-medium text-slate-500">
+                  {' '}/ 5
+                </span>
+              </p>
+
+              <p className="mt-1 text-xs text-slate-500">
+                {receivedReviews.length} review(s)
+              </p>
+            </div>
+          </div>
+
+          {reviewsLoading ? (
+            <p className="py-8 text-center text-sm text-slate-500">
+              Loading reviews...
+            </p>
+          ) : reviewsError ? (
+            <p className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              {reviewsError}
+            </p>
+          ) : receivedReviews.length === 0 ? (
+            <div className="py-10 text-center">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#e8f1f2] text-2xl">
+                ★
+              </div>
+
+              <h3 className="mt-3 font-semibold text-slate-700">
+                No reviews yet
+              </h3>
+
+              <p className="mt-1 text-sm text-slate-500">
+                Your reviews will appear here after completed handovers.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-5 space-y-4">
+              {receivedReviews.map((review) => (
+                <article
+                  key={review.id}
+                  className="rounded-xl border border-slate-100 bg-slate-50 p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#e8f1f2] font-bold text-[#0f4c5c]">
+                        {(review.author || 'U')
+                          .charAt(0)
+                          .toUpperCase()}
+                      </div>
+
+                      <div>
+                        <p className="font-semibold text-slate-800">
+                          {review.author || 'Anonymous'}
+                        </p>
+
+                        <p className="text-xs text-slate-400">
+                          {review.createdAt
+                            ? new Date(review.createdAt).toLocaleDateString()
+                            : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className="text-lg tracking-wide text-amber-500"
+                      aria-label={`${review.rating} out of 5 stars`}
+                    >
+                      {'★'.repeat(review.rating)}
+                      <span className="text-slate-300">
+                        {'☆'.repeat(5 - review.rating)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-600">
+                    {review.comment}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <p className="mt-4 text-center text-xs text-slate-400">
         Profile changes are saved to your account.

@@ -1,31 +1,100 @@
-// Student / staff API calls: posts, claims, reviews, image upload.
 import { apiRequest } from './client';
 
-export const fetchItems = async () => (await apiRequest('/items')).items;
+// ---------------- ITEMS ----------------
 
-export const createItemRequest = async (values) =>
-  (await apiRequest('/items', { method: 'POST', body: values })).item;
+export const fetchItems = async () => {
+  const response = await apiRequest('/items');
+  return response.items || [];
+};
 
-export const updateItemRequest = async (id, values) =>
-  (await apiRequest(`/items/${id}`, { method: 'PUT', body: values })).item;
+export const createItemRequest = async (values) => {
+  const response = await apiRequest('/items', {
+    method: 'POST',
+    body: values,
+  });
 
-export const deleteItemRequest = (id) => apiRequest(`/items/${id}`, { method: 'DELETE' });
+  return response.item;
+};
 
-// One claim is created for each selected item.
-// Found post -> ownership claim. Lost post -> "I found this" report.
+export const updateItemRequest = async (id, values) => {
+  const response = await apiRequest(`/items/${id}`, {
+    method: 'PUT',
+    body: values,
+  });
+
+  return response.item;
+};
+
+export const deleteItemRequest = (id) =>
+  apiRequest(`/items/${id}`, {
+    method: 'DELETE',
+  });
+
+// ---------------- CLAIMS ----------------
+
 export const submitClaims = (itemIds, note, evidenceImage) =>
-  apiRequest('/claims', { method: 'POST', body: { itemIds, note, evidenceImage } });
+  apiRequest('/claims', {
+    method: 'POST',
+    body: {
+      itemIds,
+      note,
+      evidenceImage,
+    },
+  });
 
-export const fetchReviews = async () => (await apiRequest('/reviews')).reviews;
+export const fetchMyClaims = async () => {
+  const response = await apiRequest('/claims/mine');
+  return response.claims || [];
+};
 
-export const createReviewRequest = async ({ rating, comment }) =>
-  (await apiRequest('/reviews', { method: 'POST', body: { rating, comment } })).review;
+export const confirmClaimReturn = (claimId) =>
+  apiRequest(`/claims/${claimId}/confirm-return`, {
+    method: 'PATCH',
+  });
 
-// Returns the saved image path, e.g. /uploads/items/item-123-456.jpg
+// ---------------- REVIEWS ----------------
+
+// All community transaction reviews
+export const fetchReviews = async () => {
+  const response = await apiRequest('/reviews');
+  return response.reviews || [];
+};
+
+// Submit review for a completed claim
+export const submitTransactionReview = (claimId, values) =>
+  apiRequest(`/reviews/transaction/${claimId}`, {
+    method: 'POST',
+    body: values,
+  });
+
+// Reviews received by a user
+export const fetchUserTransactionReviews = async (userId) => {
+  const response = await apiRequest(`/reviews/users/${userId}`);
+  return response.reviews || [];
+};
+
+// Claims reviewed by current user
+export const fetchMyReviewedClaims = async () => {
+  const response = await apiRequest('/reviews/mine/claims');
+  return response.reviewedClaimIds || [];
+};
+
+// ---------------- OTHER ----------------
+
+export const fetchItemMatches = async (itemId) => {
+  const response = await apiRequest(`/items/matches/${itemId}`);
+  return response.matches || [];
+};
+
+// Upload item image
 export async function uploadItemImage(file) {
   const formData = new FormData();
   formData.append('image', file);
 
-  const data = await apiRequest('/upload', { method: 'POST', formData });
-  return data.url;
+  const response = await apiRequest('/upload', {
+    method: 'POST',
+    formData,
+  });
+
+  return response.url;
 }

@@ -1,21 +1,42 @@
 const Review = require('../models/Review');
-const { serializeReview } = require('../utils/serializers');
+const Claim = require('../models/Claim');
+const Item = require('../models/Item');
 
 const fail = (res, status, message) =>
-  res.status(status).json({ success: false, message });
+  res.status(status).json({
+    success: false,
+    message,
+  });
 
 // GET /api/reviews
+// كل التقييمات العامة الخاصة بالمعاملات المكتملة
 const getReviews = async (req, res) => {
   try {
-    const reviews = await Review.find()
+    const reviews = await Review.find({
+      reviewType: 'transaction',
+    })
       .populate('author', 'fullName')
+      .populate('recipient', 'fullName')
       .sort({ createdAt: -1 })
       .lean();
 
     return res.status(200).json({
       success: true,
       count: reviews.length,
-      reviews: reviews.map(serializeReview),
+      reviews: reviews.map((review) => ({
+        id: String(review._id),
+        rating: review.rating,
+        comment: review.comment,
+        author: {
+          id: String(review.author?._id || ''),
+          fullName: review.author?.fullName || 'Anonymous',
+        },
+        recipient: {
+          id: String(review.recipient?._id || ''),
+          fullName: review.recipient?.fullName || 'User',
+        },
+        createdAt: review.createdAt,
+      })),
     });
   } catch (error) {
     console.error('Get reviews error:', error.message);
@@ -23,42 +44,202 @@ const getReviews = async (req, res) => {
   }
 };
 
-// POST /api/reviews   body: { rating: 1-5, comment }
-const createReview = async (req, res) => {
+// POST /api/reviews/transaction/:claimId
+const createTransactionReview = async (req, res) => {
   try {
+    const { claimId } = req.params;
     const { rating, comment } = req.body || {};
+    const userId = String(req.user.userId);
 
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-      return fail(res, 400, 'Rating must be a whole number from 1 to 5');
+    // Validate rating
+    if (
+      !Number.isInteger(rating) ||
+      rating < 1 ||
+      rating > 5
+    ) {
+      return fail(
+        res,
+        400,
+        'Rating must be a whole number from 1 to 5'
+      );
     }
 
-    if (typeof comment !== 'string') return fail(res, 400, 'Comment is required');
+    // Validate comment
+    if (typeof comment !== 'string') {
+      return fail(res, 400, 'Comment is required');
+    }
 
     const text = comment.trim();
 
     if (text.length < 5 || text.length > 500) {
-      return fail(res, 400, 'Comment must be between 5 and 500 characters');
+      return fail(
+        res,
+        400,
+        'Comment must be between 5 and 500 characters'
+      );
+    }
+
+    // Find claim
+    const claim = await Claim.findById(claimId);
+
+    if (!claim) {
+      return fail(res, 404, 'Claim not found');
+    }
+
+    // Both parties must confirm the handover
+    if (
+      !claim.completedAt ||
+      !claim.claimantConfirmedAt ||
+      !claim.postOwnerConfirmedAt
+    ) {
+      return fail(
+        res,
+        400,
+        'Both parties must confirm the handover before reviewing'
+      );
+    }
+
+    // Find related item
+    const item = await Item.findById(claim.item);
+
+    if (!item) {
+      return fail(res, 404, 'Item not found');
+    }
+
+    const claimantId = String(claim.claimant);
+    const postOwnerId = String(item.user);
+
+    let recipientId;
+
+    if (userId === claimantId) {
+      recipientId = postOwnerId;
+    } else if (userId === postOwnerId) {
+      recipientId = claimantId;
+    } else {
+      return fail(
+        res,
+        403,
+        'You are not part of this transaction'
+      );
+    }
+
+    if (userId === recipientId) {
+      return fail(res, 400, 'You cannot review yourself');
+    }
+
+    // Prevent duplicate reviews
+    const existingReview = await Review.findOne({
+      claim: claimId,
+      author: userId,
+    });
+
+    if (existingReview) {
+      return fail(
+        res,
+        409,
+        'You have already reviewed this transaction'
+      );
     }
 
     const review = await Review.create({
-      author: req.user.userId,
+      author: userId,
+      recipient: recipientId,
+      claim: claimId,
+      reviewType: 'transaction',
       rating,
       comment: text,
     });
 
     await review.populate('author', 'fullName');
+    await review.populate('recipient', 'fullName');
 
     return res.status(201).json({
       success: true,
-      message: 'Review added',
-      review: serializeReview(review),
+      message: 'Your review was submitted successfully',
+      review: {
+        id: String(review._id),
+        rating: review.rating,
+        comment: review.comment,
+        author: {
+          id: String(review.author._id),
+          fullName: review.author.fullName,
+        },
+        recipient: {
+          id: String(review.recipient._id),
+          fullName: review.recipient.fullName,
+        },
+        createdAt: review.createdAt,
+      },
     });
   } catch (error) {
-    if (error.name === 'ValidationError') return fail(res, 400, error.message);
+    if (error.code === 11000) {
+      return fail(
+        res,
+        409,
+        'You have already reviewed this transaction'
+      );
+    }
 
-    console.error('Create review error:', error.message);
+    console.error('Create transaction review error:', error.message);
     return fail(res, 500, 'Internal server error');
   }
 };
 
-module.exports = { getReviews, createReview };
+// GET /api/reviews/users/:userId
+// التقييمات التي استقبلها مستخدم معين
+const getUserTransactionReviews = async (req, res) => {
+  try {
+    const reviews = await Review.find({
+      recipient: req.params.userId,
+      reviewType: 'transaction',
+    })
+      .populate('author', 'fullName')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      count: reviews.length,
+      reviews: reviews.map((review) => ({
+        id: String(review._id),
+        rating: review.rating,
+        comment: review.comment,
+        author: review.author?.fullName || 'Anonymous',
+        createdAt: review.createdAt,
+      })),
+    });
+  } catch (error) {
+    console.error('Get user reviews error:', error.message);
+    return fail(res, 500, 'Internal server error');
+  }
+};
+
+// GET /api/reviews/mine/claims
+// نعرف من خلاله الـ Claims التي قيّمها المستخدم بالفعل
+const getMyReviewedClaims = async (req, res) => {
+  try {
+    const reviews = await Review.find({
+      author: req.user.userId,
+      reviewType: 'transaction',
+    })
+      .select('claim')
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      reviewedClaimIds: reviews.map(
+        (review) => String(review.claim)
+      ),
+    });
+  } catch (error) {
+    console.error('Get reviewed claims error:', error.message);
+    return fail(res, 500, 'Internal server error');
+  }
+};
+
+module.exports = {
+  getReviews,
+  createTransactionReview,
+  getUserTransactionReviews,
+  getMyReviewedClaims,
+};
