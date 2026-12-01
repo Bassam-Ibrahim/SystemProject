@@ -1,8 +1,7 @@
+import { uploadItemImage } from '../api/itemsApi';
+
+// Uploads the file to the backend and returns the saved image path
+// (for example /uploads/items/xxx.jpg). Only this path is stored in MongoDB.
 export async function uploadImage(file) {
-  // TODO: when the backend is ready, send the file and return the URL it gives back.
-  // const formData = new FormData();
-  // formData.append('image', file);
-  // const { data } = await api.post('/upload', formData);
-  // return data.url;
-  return URL.createObjectURL(file);
+  return uploadItemImage(file);
 }

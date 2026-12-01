@@ -17,10 +17,15 @@ function InfoRow({ label, children }) {
 export default function ItemDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { getItem, isOwner, deleteItem, toggleSelected, selectedIds } = useItems();
+  const { getItem, isOwner, deleteItem, toggleSelected, selectedIds, loading } = useItems();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const item = getItem(id);
+
+  if (!item && loading) {
+    return <p className="py-16 text-center text-sm text-slate-500">Loading...</p>;
+  }
 
   if (!item) {
     return (
@@ -43,9 +48,14 @@ export default function ItemDetails() {
   const isSelected = selectedIds.includes(item.id);
   const canSelect = !owner && item.type === 'found' && item.status === 'found';
 
-  const handleDelete = () => {
-    deleteItem(item.id);
-    navigate('/items');
+  const handleDelete = async () => {
+    try {
+      await deleteItem(item.id);
+      navigate('/items');
+    } catch (err) {
+      setConfirmOpen(false);
+      setDeleteError(err.message);
+    }
   };
 
   return (
@@ -74,6 +84,21 @@ export default function ItemDetails() {
             <TypeBadge type={item.type} />
             <StatusBadge status={item.status} />
           </div>
+
+          {owner && item.reviewStatus && item.reviewStatus !== 'approved' && (
+            <p
+              role="status"
+              className={`mt-3 rounded-lg border px-3 py-2 text-sm ${
+                item.reviewStatus === 'rejected'
+                  ? 'border-red-200 bg-red-50 text-red-800'
+                  : 'border-amber-200 bg-amber-50 text-amber-900'
+              }`}
+            >
+              {item.reviewStatus === 'rejected'
+                ? 'This post was rejected by the admin. Edit the details to send it for review again.'
+                : 'This post is waiting for admin approval. Only you can see it for now.'}
+            </p>
+          )}
 
           <h1 className="mt-3 text-2xl font-semibold tracking-tight text-[#0c3f4d]">
             {item.title}
@@ -124,6 +149,12 @@ export default function ItemDetails() {
               </>
             )}
           </div>
+
+          {deleteError && (
+            <p role="alert" className="mt-4 text-sm text-red-700">
+              {deleteError}
+            </p>
+          )}
 
           {!owner && !canSelect && (
             <p className="mt-6 text-sm text-slate-500">

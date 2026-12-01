@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { STATUS_LABELS, TYPE_LABELS, formatDate } from '../../data/constants';
+import { assetUrl } from '../../api/client';
 
 const TYPE_STYLES = {
   lost: 'bg-amber-50 text-amber-800 ring-amber-200',
@@ -49,7 +50,7 @@ export function ItemImage({ src, alt, className = '' }) {
 
   return (
     <img
-      src={src}
+      src={assetUrl(src)}
       alt={alt}
       loading="lazy"
       onError={() => setFailed(true)}

@@ -1,6 +1,14 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { mockItems, mockReviews } from '../data/mockItems';
-import { STATUS_BY_TYPE, getInitialStatus } from '../data/constants';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import {
+  createItemRequest,
+  createReviewRequest,
+  deleteItemRequest,
+  fetchItems,
+  fetchReviews,
+  submitClaims,
+  updateItemRequest,
+} from '../api/itemsApi';
 
 const ItemsContext = createContext(null);
 
@@ -12,49 +20,83 @@ const getCurrentUser = () => {
   }
 };
 
+// Only students and staff use the items API (the admin has its own pages)
+const canUseItems = () => {
+  const user = getCurrentUser();
+
+  return Boolean(
+    localStorage.getItem('token') &&
+      user &&
+      (user.accountType === 'student' || user.accountType === 'staff')
+  );
+};
+
 export function ItemsProvider({ children }) {
-  const [items, setItems] = useState(mockItems);
+  const { pathname } = useLocation();
+
+  const [items, setItems] = useState([]);
+  const [reviews, setReviews] = useState([]);
   const [selectedIds, setSelectedIds] = useState([]);
-  const [reviews, setReviews] = useState(mockReviews);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  // Reload the data from the backend every time the page changes,
+  // so the lists are always fresh (and work right after login).
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!canUseItems()) {
+      setItems([]);
+      setReviews([]);
+      setSelectedIds([]);
+      setLoadError('');
+      setLoading(false);
+      return undefined;
+    }
+
+    const load = async () => {
+      try {
+        const list = await fetchItems();
+
+        if (!cancelled) {
+          setItems(list);
+          setLoadError('');
+        }
+
+        if (pathname === '/reviews') {
+          const reviewList = await fetchReviews();
+          if (!cancelled) setReviews(reviewList);
+        }
+      } catch (error) {
+        if (!cancelled) setLoadError(error.message);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
 
   const getItem = useCallback((id) => items.find((item) => item.id === id), [items]);
 
-  const addItem = useCallback((data) => {
-    const user = getCurrentUser();
-
-    const newItem = {
-      ...data,
-      id: `item-${Date.now()}`,
-      status: getInitialStatus(data.type),
-      owner: {
-        id: user?.id || 'unknown',
-        fullName: user?.fullName || 'Unknown',
-        email: user?.email || '',
-      },
-      createdAt: new Date().toISOString(),
-    };
-
-    setItems((prev) => [newItem, ...prev]);
-    return newItem;
+  const addItem = useCallback(async (data) => {
+    const created = await createItemRequest(data);
+    setItems((prev) => [created, ...prev]);
+    return created;
   }, []);
 
-  const updateItem = useCallback((id, data) => {
-    setItems((prev) =>
-      prev.map((item) => {
-        if (item.id !== id) return item;
-
-        const next = { ...item, ...data };
-
-        if (!STATUS_BY_TYPE[next.type].includes(next.status)) {
-          next.status = getInitialStatus(next.type);
-        }
-
-        return next;
-      })
-    );
+  const updateItem = useCallback(async (id, data) => {
+    const updated = await updateItemRequest(id, data);
+    setItems((prev) => prev.map((item) => (item.id === id ? updated : item)));
+    return updated;
   }, []);
 
-  const deleteItem = useCallback((id) => {
+  const deleteItem = useCallback(async (id) => {
+    await deleteItemRequest(id);
     setItems((prev) => prev.filter((item) => item.id !== id));
     setSelectedIds((prev) => prev.filter((selectedId) => selectedId !== id));
   }, []);
@@ -71,19 +113,20 @@ export function ItemsProvider({ children }) {
 
   const clearSelected = useCallback(() => setSelectedIds([]), []);
 
-  const addReview = useCallback(({ rating, comment }) => {
-    const user = getCurrentUser();
+  // Send the ownership claim for all selected items
+  const submitClaim = useCallback(
+    async (note) => {
+      const result = await submitClaims(selectedIds, note);
+      setSelectedIds([]);
+      return result;
+    },
+    [selectedIds]
+  );
 
-    setReviews((prev) => [
-      {
-        id: `review-${Date.now()}`,
-        rating,
-        comment,
-        author: { fullName: user?.fullName || 'Anonymous' },
-        createdAt: new Date().toISOString(),
-      },
-      ...prev,
-    ]);
+  const addReview = useCallback(async ({ rating, comment }) => {
+    const created = await createReviewRequest({ rating, comment });
+    setReviews((prev) => [created, ...prev]);
+    return created;
   }, []);
 
   const isOwner = useCallback((item) => {
@@ -96,6 +139,8 @@ export function ItemsProvider({ children }) {
       items,
       reviews,
       selectedIds,
+      loading,
+      loadError,
       getItem,
       addItem,
       updateItem,
@@ -103,6 +148,7 @@ export function ItemsProvider({ children }) {
       toggleSelected,
       removeSelected,
       clearSelected,
+      submitClaim,
       addReview,
       isOwner,
     }),
@@ -110,6 +156,8 @@ export function ItemsProvider({ children }) {
       items,
       reviews,
       selectedIds,
+      loading,
+      loadError,
       getItem,
       addItem,
       updateItem,
@@ -117,6 +165,7 @@ export function ItemsProvider({ children }) {
       toggleSelected,
       removeSelected,
       clearSelected,
+      submitClaim,
       addReview,
       isOwner,
     ]

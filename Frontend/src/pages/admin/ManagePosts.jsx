@@ -1,5 +1,7 @@
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { assetUrl } from '../../api/client';
+import { deleteAdminPost, fetchAdminPosts, reviewAdminPost } from '../../api/adminApi';
 
 function Icon({ name, size = 20, className = '' }) {
   const icons = {
@@ -79,92 +81,11 @@ function Icon({ name, size = 20, className = '' }) {
   );
 }
 
-const initialPosts = [
-  {
-    id: 1,
-    title: 'Black Wireless Headphones',
-    category: 'Electronics',
-    type: 'lost',
-    status: 'pending',
-    owner: 'Ahmed Mohamed',
-    email: 'ahmed.mohamed@std.cu.edu.eg',
-    location: 'Faculty of Science',
-    description:
-      'I lost my black wireless headphones near the main lecture hall. They have a small scratch on the left side.',
-    date: '2026-11-29',
-    image: null,
-  },
-  {
-    id: 2,
-    title: 'Blue Student Backpack',
-    category: 'Bags',
-    type: 'found',
-    status: 'approved',
-    owner: 'Sara Ahmed',
-    email: 'sara.ahmed@std.cu.edu.eg',
-    location: 'University Library',
-    description:
-      'Found a blue backpack near the library entrance. It contains some notebooks.',
-    date: '2026-11-27',
-    image: null,
-  },
-  {
-    id: 3,
-    title: 'Student ID Card',
-    category: 'Documents & IDs',
-    type: 'found',
-    status: 'pending',
-    owner: 'Omar Hassan',
-    email: 'omar.hassan@cu.edu.eg',
-    location: 'Faculty of Engineering',
-    description:
-      'Found a student ID card close to the cafeteria.',
-    date: '2026-11-30',
-    image: null,
-  },
-  {
-    id: 4,
-    title: 'Silver Wrist Watch',
-    category: 'Accessories',
-    type: 'lost',
-    status: 'rejected',
-    owner: 'Mariam Ali',
-    email: 'mariam.ali@std.cu.edu.eg',
-    location: 'Central Garden',
-    description:
-      'A silver wrist watch was lost around the central garden.',
-    date: '2026-11-24',
-    image: null,
-  },
-  {
-    id: 5,
-    title: 'Calculus Notebook',
-    category: 'Books & Stationery',
-    type: 'found',
-    status: 'approved',
-    owner: 'Youssef Ibrahim',
-    email: 'youssef.ibrahim@cu.edu.eg',
-    location: 'Faculty of Science',
-    description:
-      'Found a calculus notebook with handwritten notes inside.',
-    date: '2026-11-22',
-    image: null,
-  },
-  {
-    id: 6,
-    title: 'Car Keys',
-    category: 'Keys',
-    type: 'lost',
-    status: 'pending',
-    owner: 'Nour Mahmoud',
-    email: 'nour.mahmoud@std.cu.edu.eg',
-    location: 'Main Gate',
-    description:
-      'Lost a set of car keys near the university main gate.',
-    date: '2026-11-30',
-    image: null,
-  },
-];
+// The backend returns image paths like /uploads/items/x.jpg
+const withFullImageUrl = (post) => ({
+  ...post,
+  image: post.image ? assetUrl(post.image) : null,
+});
 
 const postStatusStyles = {
   pending: 'bg-amber-50 text-amber-800',
@@ -397,7 +318,9 @@ function ConfirmModal({ action, post, onConfirm, onCancel }) {
 }
 
 export default function ManagePosts() {
-  const [posts, setPosts] = useState(initialPosts);
+  const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -405,6 +328,24 @@ export default function ManagePosts() {
   const [selectedPost, setSelectedPost] = useState(null);
   const [modalAction, setModalAction] = useState(null);
   const [toast, setToast] = useState('');
+
+  const loadPosts = async () => {
+    setLoading(true);
+    setLoadError('');
+
+    try {
+      const list = await fetchAdminPosts();
+      setPosts(list.map(withFullImageUrl));
+    } catch (error) {
+      setLoadError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadPosts();
+  }, []);
 
   const stats = useMemo(() => ({
     total: posts.length,
@@ -450,35 +391,38 @@ export default function ManagePosts() {
     setModalAction(action);
   };
 
-  const handleConfirmAction = () => {
+  const handleConfirmAction = async () => {
     if (!selectedPost || !modalAction) return;
 
-    if (modalAction === 'delete') {
-      setPosts((current) =>
-        current.filter((post) => post.id !== selectedPost.id)
-      );
-      showToast('Post deleted successfully.');
-    } else {
-      const newStatus =
-        modalAction === 'approve' ? 'approved' : 'rejected';
-
-      setPosts((current) =>
-        current.map((post) =>
-          post.id === selectedPost.id
-            ? { ...post, status: newStatus }
-            : post
-        )
-      );
-
-      showToast(
-        modalAction === 'approve'
-          ? 'Post approved successfully.'
-          : 'Post rejected successfully.'
-      );
-    }
+    const post = selectedPost;
+    const action = modalAction;
 
     setModalAction(null);
     setSelectedPost(null);
+
+    try {
+      if (action === 'delete') {
+        await deleteAdminPost(post.id);
+        setPosts((current) => current.filter((item) => item.id !== post.id));
+        showToast('Post deleted successfully.');
+      } else {
+        const updated = await reviewAdminPost(post.id, action);
+
+        setPosts((current) =>
+          current.map((item) =>
+            item.id === post.id ? withFullImageUrl(updated) : item
+          )
+        );
+
+        showToast(
+          action === 'approve'
+            ? 'Post approved successfully.'
+            : 'Post rejected successfully.'
+        );
+      }
+    } catch (error) {
+      showToast(error.message);
+    }
   };
 
   const clearFilters = () => {
@@ -503,9 +447,13 @@ export default function ManagePosts() {
           </p>
         </div>
 
-        <span className="w-fit rounded-lg bg-[#e6f1f3] px-3 py-2 text-xs font-semibold text-[#0f4c5c]">
-          Demo Data
-        </span>
+        <button
+          type="button"
+          onClick={loadPosts}
+          className="w-fit rounded-lg bg-[#e6f1f3] px-3 py-2 text-xs font-semibold text-[#0f4c5c] hover:bg-[#d6e8ec]"
+        >
+          Refresh
+        </button>
       </section>
 
       {/* Statistics */}
@@ -759,7 +707,7 @@ export default function ManagePosts() {
                     </div>
 
                     <p className="mt-3 font-semibold text-slate-700">
-                      No posts found
+                      {loading ? 'Loading posts...' : loadError || 'No posts found'}
                     </p>
 
                     <p className="mt-1 text-sm text-slate-500">
@@ -774,7 +722,7 @@ export default function ManagePosts() {
 
         <div className="border-t border-slate-200 px-5 py-4">
           <p className="text-xs text-slate-400">
-            Post management actions are currently running with demo data.
+            Approve, reject and delete actions are saved to the database.
           </p>
         </div>
       </section>

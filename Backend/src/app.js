@@ -18,6 +18,9 @@ app.use('/api/users', require('./routes/profileRoutes'));
 app.use('/api/items', require('./routes/itemRoutes'));
 app.use('/api/claims', require('./routes/claimRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
+app.use('/api/admin', require('./routes/adminContentRoutes'));
+app.use('/api/upload', require('./routes/uploadRoutes'));
+app.use('/api/reviews', require('./routes/reviewRoutes'));
 // Base Route
 app.get('/', (req, res) => {
   res.send('Campus Lost & Found API is running...');
@@ -26,6 +29,16 @@ app.get('/', (req, res) => {
 // 404 Handler
 app.use((req, res) => {
   res.status(404).json({ success: false, message: 'Route not found' });
+});
+
+// Error Handler (invalid JSON body, unexpected errors)
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, message: 'Invalid JSON body' });
+  }
+
+  console.error('Unhandled error:', err.message);
+  res.status(500).json({ success: false, message: 'Internal server error' });
 });
 
 module.exports = app;

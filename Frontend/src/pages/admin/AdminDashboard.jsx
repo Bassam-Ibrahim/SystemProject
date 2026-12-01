@@ -1,5 +1,7 @@
 
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { fetchAdminStats } from '../../api/adminApi';
 
 function Icon({ name, size = 24, className = '' }) {
   const commonProps = {
@@ -65,10 +67,10 @@ function Icon({ name, size = 24, className = '' }) {
   return <svg {...commonProps}>{icons[name]}</svg>;
 }
 
-const stats = [
+const statDefinitions = [
   {
     title: 'Total Users',
-    value: '248',
+    key: 'totalUsers',
     description: 'Registered accounts',
     icon: 'users',
     color: 'border-l-sky-500',
@@ -77,7 +79,7 @@ const stats = [
   },
   {
     title: 'Pending Users',
-    value: '12',
+    key: 'pendingUsers',
     description: 'Waiting for approval',
     icon: 'clock',
     color: 'border-l-amber-400',
@@ -86,7 +88,7 @@ const stats = [
   },
   {
     title: 'Total Posts',
-    value: '156',
+    key: 'totalPosts',
     description: 'Lost & Found posts',
     icon: 'posts',
     color: 'border-l-emerald-500',
@@ -95,7 +97,7 @@ const stats = [
   },
   {
     title: 'Pending Posts',
-    value: '8',
+    key: 'pendingPosts',
     description: 'Waiting for review',
     icon: 'posts',
     color: 'border-l-[#e8a23a]',
@@ -104,43 +106,12 @@ const stats = [
   },
   {
     title: 'Pending Claims',
-    value: '5',
+    key: 'pendingClaims',
     description: 'Ownership requests',
     icon: 'claims',
     color: 'border-l-red-400',
     iconBg: 'bg-red-50',
     iconColor: 'text-red-700',
-  },
-];
-
-const activities = [
-  {
-    title: 'New student registration',
-    description: 'A new student account is waiting for approval.',
-    time: '10 minutes ago',
-    type: 'user',
-    icon: 'user',
-  },
-  {
-    title: 'New lost item post',
-    description: 'A new post has been submitted for review.',
-    time: '35 minutes ago',
-    type: 'post',
-    icon: 'posts',
-  },
-  {
-    title: 'Ownership claim submitted',
-    description: 'A user submitted evidence for an item.',
-    time: '1 hour ago',
-    type: 'claim',
-    icon: 'claims',
-  },
-  {
-    title: 'New staff registration',
-    description: 'A staff account is waiting for approval.',
-    time: '3 hours ago',
-    type: 'user',
-    icon: 'user',
   },
 ];
 
@@ -219,7 +190,52 @@ function ActivityItem({ activity }) {
   );
 }
 
+const ACTIVITY_ICONS = { user: 'user', post: 'posts', claim: 'claims' };
+
+const timeAgo = (value) => {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
+
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes} minute${minutes > 1 ? 's' : ''} ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours > 1 ? 's' : ''} ago`;
+
+  const days = Math.floor(hours / 24);
+  return `${days} day${days > 1 ? 's' : ''} ago`;
+};
+
 export default function AdminDashboard() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchAdminStats()
+      .then((result) => {
+        if (!cancelled) setData(result);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const stats = statDefinitions.map((definition) => ({
+    ...definition,
+    value: data ? String(data.stats[definition.key]) : '-',
+  }));
+
+  const activities = (data?.activities || []).map((activity) => ({
+    ...activity,
+    icon: ACTIVITY_ICONS[activity.type] || 'user',
+    time: timeAgo(activity.createdAt),
+  }));
+
   return (
     <div className="space-y-8">
 
@@ -241,9 +257,7 @@ export default function AdminDashboard() {
             Platform Overview
           </h2>
 
-          <span className="text-xs text-slate-400">
-            Demo Data
-          </span>
+          {error && <span className="text-xs text-red-600">{error}</span>}
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -307,6 +321,10 @@ export default function AdminDashboard() {
               activity={activity}
             />
           ))}
+
+          {data && activities.length === 0 && (
+            <p className="py-6 text-sm text-slate-500">No recent activity yet.</p>
+          )}
         </div>
       </section>
 

@@ -56,8 +56,8 @@ function HomePageRoute() {
 
 function App() {
   return (
-    <ItemsProvider>
-      <BrowserRouter>
+    <BrowserRouter>
+      <ItemsProvider>
         <Routes>
 
           {/* All Pages Use the Same Main Layout */}
@@ -142,8 +142,8 @@ function App() {
 
           </Route>
         </Routes>
-      </BrowserRouter>
-    </ItemsProvider>
+      </ItemsProvider>
+    </BrowserRouter>
   );
 }
 

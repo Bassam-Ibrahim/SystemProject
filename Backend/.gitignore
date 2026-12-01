@@ -9,3 +9,5 @@ build/
 *.log
 .DS_Store
 Thumbs.db
+# Uploaded post images (test uploads should not be committed)
+uploads/items/

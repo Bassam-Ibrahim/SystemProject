@@ -1,5 +1,6 @@
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { fetchAdminClaims, reviewAdminClaim } from '../../api/adminApi';
 
 function Icon({ name, size = 20, className = '' }) {
   const icons = {
@@ -80,98 +81,6 @@ function Icon({ name, size = 20, className = '' }) {
     </svg>
   );
 }
-
-const initialClaims = [
-  {
-    id: 1,
-    claimant: 'Ahmed Mohamed',
-    email: 'ahmed.mohamed@std.cu.edu.eg',
-    phone: '01012345678',
-    itemTitle: 'Blue Student Backpack',
-    postType: 'found',
-    postOwner: 'Sara Ahmed',
-    category: 'Bags',
-    location: 'University Library',
-    submittedAt: '2026-11-29',
-    status: 'pending',
-    description:
-      'I believe this backpack belongs to me. It contains my personal notebooks and university materials.',
-    evidenceType: 'text',
-    evidence:
-      'The bag contains three notebooks. One of them has my full name written on the first page. There is also a small keychain attached to the zipper.',
-  },
-  {
-    id: 2,
-    claimant: 'Mariam Ali',
-    email: 'mariam.ali@std.cu.edu.eg',
-    phone: '01112345678',
-    itemTitle: 'Black Wireless Headphones',
-    postType: 'found',
-    postOwner: 'Omar Hassan',
-    category: 'Electronics',
-    location: 'Faculty of Science',
-    submittedAt: '2026-11-28',
-    status: 'pending',
-    description:
-      'These headphones look exactly like mine. I lost them near the lecture hall.',
-    evidenceType: 'image',
-    evidence: null,
-  },
-  {
-    id: 3,
-    claimant: 'Youssef Ibrahim',
-    email: 'youssef.ibrahim@cu.edu.eg',
-    phone: '01212345678',
-    itemTitle: 'Silver Wrist Watch',
-    postType: 'found',
-    postOwner: 'Nour Mahmoud',
-    category: 'Accessories',
-    location: 'Central Garden',
-    submittedAt: '2026-11-26',
-    status: 'approved',
-    description:
-      'I lost my watch in this area and believe this is the same one.',
-    evidenceType: 'text',
-    evidence:
-      'The back of the watch has my initials engraved on it. I can provide additional information if needed.',
-  },
-  {
-    id: 4,
-    claimant: 'Nour Mahmoud',
-    email: 'nour.mahmoud@std.cu.edu.eg',
-    phone: '01098765432',
-    itemTitle: 'Student ID Card',
-    postType: 'found',
-    postOwner: 'Ahmed Mohamed',
-    category: 'Documents & IDs',
-    location: 'Faculty of Engineering',
-    submittedAt: '2026-11-24',
-    status: 'rejected',
-    description:
-      'I think this ID card may be mine.',
-    evidenceType: 'text',
-    evidence:
-      'I could not provide enough identifying details to verify ownership.',
-  },
-  {
-    id: 5,
-    claimant: 'Sara Ahmed',
-    email: 'sara.ahmed@std.cu.edu.eg',
-    phone: '01155556666',
-    itemTitle: 'Car Keys',
-    postType: 'found',
-    postOwner: 'Mostafa Adel',
-    category: 'Keys',
-    location: 'Main Gate',
-    submittedAt: '2026-11-30',
-    status: 'pending',
-    description:
-      'I lost a similar set of keys near the main gate.',
-    evidenceType: 'text',
-    evidence:
-      'There are two keys and a red keychain. I can identify the brand of the key cover.',
-  },
-];
 
 const statusLabels = {
   pending: 'Pending Review',
@@ -442,12 +351,31 @@ function ConfirmModal({ action, claim, onConfirm, onCancel }) {
 }
 
 export default function ManageClaims() {
-  const [claims, setClaims] = useState(initialClaims);
+  const [claims, setClaims] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedClaim, setSelectedClaim] = useState(null);
   const [modalAction, setModalAction] = useState(null);
   const [toast, setToast] = useState('');
+
+  const loadClaims = async (showLoading = true) => {
+    if (showLoading) setLoading(true);
+    setLoadError('');
+
+    try {
+      setClaims(await fetchAdminClaims());
+    } catch (error) {
+      setLoadError(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadClaims();
+  }, []);
 
   const stats = useMemo(() => ({
     total: claims.length,
@@ -482,28 +410,30 @@ export default function ManageClaims() {
     setModalAction(action);
   };
 
-  const handleConfirmAction = () => {
+  const handleConfirmAction = async () => {
     if (!selectedClaim || !modalAction) return;
 
-    const newStatus =
-      modalAction === 'approve' ? 'approved' : 'rejected';
-
-    setClaims((current) =>
-      current.map((claim) =>
-        claim.id === selectedClaim.id
-          ? { ...claim, status: newStatus }
-          : claim
-      )
-    );
-
-    showToast(
-      modalAction === 'approve'
-        ? 'Ownership claim approved successfully.'
-        : 'Ownership claim rejected successfully.'
-    );
+    const claim = selectedClaim;
+    const action = modalAction;
 
     setModalAction(null);
     setSelectedClaim(null);
+
+    try {
+      await reviewAdminClaim(claim.id, action);
+
+      // Approving one claim also rejects the other pending claims on the same item,
+      // so the whole list is reloaded from the server.
+      await loadClaims(false);
+
+      showToast(
+        action === 'approve'
+          ? 'Ownership claim approved successfully.'
+          : 'Ownership claim rejected successfully.'
+      );
+    } catch (error) {
+      showToast(error.message);
+    }
   };
 
   return (
@@ -521,9 +451,13 @@ export default function ManageClaims() {
           </p>
         </div>
 
-        <span className="w-fit rounded-lg bg-[#e6f1f3] px-3 py-2 text-xs font-semibold text-[#0f4c5c]">
-          Demo Data
-        </span>
+        <button
+          type="button"
+          onClick={() => loadClaims()}
+          className="w-fit rounded-lg bg-[#e6f1f3] px-3 py-2 text-xs font-semibold text-[#0f4c5c] hover:bg-[#d6e8ec]"
+        >
+          Refresh
+        </button>
       </section>
 
       {/* Statistics */}
@@ -737,7 +671,7 @@ export default function ManageClaims() {
                     </div>
 
                     <p className="mt-3 font-semibold text-slate-700">
-                      No claims found
+                      {loading ? 'Loading claims...' : loadError || 'No claims found'}
                     </p>
 
                     <p className="mt-1 text-sm text-slate-500">
@@ -752,7 +686,7 @@ export default function ManageClaims() {
 
         <div className="border-t border-slate-200 px-5 py-4">
           <p className="text-xs text-slate-400">
-            Ownership claim actions are currently running with demo data.
+            Approve and reject actions are saved to the database. Approving a claim marks the item as returned.
           </p>
         </div>
       </section>

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { uploadImage } from '../../data/uploadImage';
+import { assetUrl } from '../../api/client';
 
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_SIZE = 5 * 1024 * 1024;
@@ -56,7 +57,7 @@ export default function ImageUpload({ value, onChange }) {
 
       {value ? (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <img src={value} alt="Selected item preview" className="aspect-[4/3] w-full object-cover" />
+          <img src={assetUrl(value)} alt="Selected item preview" className="aspect-[4/3] w-full object-cover" />
           <div className="flex gap-2 border-t border-slate-200 p-3">
             <button
               type="button"

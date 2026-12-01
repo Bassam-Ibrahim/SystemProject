@@ -7,7 +7,7 @@ export default function ReviewForm({ onSubmit }) {
   const [errors, setErrors] = useState({});
   const [sent, setSent] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const found = {};
@@ -18,11 +18,15 @@ export default function ReviewForm({ onSubmit }) {
     setErrors(found);
     if (Object.keys(found).length) return;
 
-    onSubmit({ rating, comment: comment.trim() });
-    setRating(0);
-    setHover(0);
-    setComment('');
-    setSent(true);
+    try {
+      await onSubmit({ rating, comment: comment.trim() });
+      setRating(0);
+      setHover(0);
+      setComment('');
+      setSent(true);
+    } catch (error) {
+      setErrors({ comment: error.message || 'Could not submit the review.' });
+    }
   };
 
   const shown = hover || rating;

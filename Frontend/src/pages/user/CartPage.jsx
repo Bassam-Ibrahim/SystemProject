@@ -5,18 +5,28 @@ import { formatDate } from '../../data/constants';
 import { ItemImage, StatusBadge, TypeBadge } from '../../components/user/ItemCard';
 
 export default function CartPage() {
-  const { selectedIds, getItem, removeSelected, clearSelected } = useItems();
+  const { selectedIds, getItem, removeSelected, clearSelected, submitClaim } = useItems();
   const [note, setNote] = useState('');
   const [submittedCount, setSubmittedCount] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   const selected = selectedIds.map((id) => getItem(id)).filter(Boolean);
 
-  const handleSubmit = () => {
-    // TODO: send the claim to the backend when the endpoint is ready:
-    // { itemIds: selected.map((i) => i.id), note }
-    setSubmittedCount(selected.length);
-    clearSelected();
-    setNote('');
+  const handleSubmit = async () => {
+    setError('');
+    setSubmitting(true);
+
+    try {
+      const count = selected.length;
+      await submitClaim(note.trim());
+      setSubmittedCount(count);
+      setNote('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (submittedCount > 0 && selected.length === 0) {
@@ -138,12 +148,19 @@ export default function CartPage() {
             />
           </div>
 
+          {error && (
+            <p role="alert" className="text-sm text-red-700">
+              {error}
+            </p>
+          )}
+
           <button
             type="button"
             onClick={handleSubmit}
-            className="h-11 w-full rounded-lg bg-[#e8a23a] text-[15px] font-semibold text-[#2b1d03] transition-colors hover:bg-[#d8932a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e8a23a]/60"
+            disabled={submitting}
+            className="h-11 w-full rounded-lg bg-[#e8a23a] text-[15px] font-semibold text-[#2b1d03] transition-colors hover:bg-[#d8932a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e8a23a]/60 disabled:opacity-60"
           >
-            Submit claim
+            {submitting ? 'Submitting...' : 'Submit claim'}
           </button>
         </aside>
       </div>
