@@ -392,7 +392,7 @@ export default function Profile() {
               </span>
             </div>
 
-            <div className="flex min-w-0 flex-col items-start gap-2 sm:col-start-2 sm:row-start-2 lg:col-start-3 lg:row-start-1 lg:pt-14">
+            <div className="flex min-w-0 flex-col items-start gap-2 sm:col-start-2 sm:row-start-2 lg:col-start-3 lg:row-start-1 lg:pt-16">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
