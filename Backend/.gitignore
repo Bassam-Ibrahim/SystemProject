@@ -11,3 +11,9 @@ build/
 Thumbs.db
 # Uploaded post images (test uploads should not be committed)
 uploads/items/
+# Seed data
+seedUsers.js
+seedUsers.json
+
+# Postman
+.postman
