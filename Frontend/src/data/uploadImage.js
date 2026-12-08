@@ -1,7 +1,11 @@
-import { uploadItemImage } from '../api/itemsApi';
+import { deleteUploadedItemImage, uploadItemImage } from '../api/itemsApi';
 
-// Uploads through the backend to Cloudinary and returns its public HTTPS URL.
-// MongoDB stores this URL; image bytes are not stored in MongoDB or on the app server.
+// Upload is called by a parent form only after the user presses its submit button.
 export async function uploadImage(file) {
   return uploadItemImage(file);
+}
+
+export async function cleanupUploadedImage(url) {
+  if (!url) return;
+  return deleteUploadedItemImage(url);
 }

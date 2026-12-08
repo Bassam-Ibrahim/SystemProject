@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { cleanupUploadedImage, uploadImage } from '../../data/uploadImage';
 import {
   CATEGORIES,
   ITEM_TYPES,
@@ -70,6 +71,9 @@ export default function ItemForm({
 }) {
   const [values, setValues] = useState({ ...EMPTY, ...initialValues });
   const [errors, setErrors] = useState({});
+  const [imageFile, setImageFile] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const isEdit = mode === 'edit';
 
@@ -80,20 +84,44 @@ export default function ItemForm({
 
   const handleChange = (e) => set(e.target.name, e.target.value);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const found = validate(values);
     const hasErrors = Object.values(found).some(Boolean);
     setErrors(found);
-    if (hasErrors) return;
+    if (hasErrors || submitting) return;
 
-    onSubmit({
-      ...values,
-      title: values.title.trim(),
-      description: values.description.trim(),
-      location: values.location.trim(),
-    });
+    setSubmitting(true);
+    setSubmitError('');
+    let uploadedImageUrl = '';
+
+    try {
+      const payload = {
+        ...values,
+        title: values.title.trim(),
+        description: values.description.trim(),
+        location: values.location.trim(),
+      };
+
+      if (imageFile) {
+        uploadedImageUrl = await uploadImage(imageFile);
+        payload.imageUrl = uploadedImageUrl;
+      }
+
+      await onSubmit(payload);
+    } catch (error) {
+      if (uploadedImageUrl) {
+        try {
+          await cleanupUploadedImage(uploadedImageUrl);
+        } catch (cleanupError) {
+          console.error('Could not clean up an unused uploaded image:', cleanupError.message);
+        }
+      }
+      setSubmitError(error.message || 'Could not save this item. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const statusOptions = values.type ? STATUS_BY_TYPE[values.type] : [];
@@ -266,21 +294,35 @@ export default function ItemForm({
       </div>
 
       {/* Image */}
-      <ImageUpload value={values.imageUrl} onChange={(url) => set('imageUrl', url)} />
+      <ImageUpload
+        value={values.imageUrl}
+        onChange={(url) => set('imageUrl', url)}
+        pendingFile={imageFile}
+        onFileChange={setImageFile}
+        disabled={submitting}
+      />
+
+      {submitError && (
+        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+          {submitError}
+        </p>
+      )}
 
       <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
         <button
           type="button"
           onClick={onCancel}
+          disabled={submitting}
           className="rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f4c5c]/40"
         >
           Cancel
         </button>
         <button
           type="submit"
+          disabled={submitting}
           className="rounded-lg bg-[#0f4c5c] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#0c3f4d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f4c5c] focus-visible:ring-offset-2"
         >
-          {submitLabel}
+          {submitting ? 'Saving...' : submitLabel}
         </button>
       </div>
     </form>

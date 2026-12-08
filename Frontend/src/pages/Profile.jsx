@@ -22,7 +22,9 @@ export default function Profile() {
   const [user, setUser] = useState(getSavedUser);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [pendingImageFile, setPendingImageFile] = useState(null);
+  const [removeProfileImage, setRemoveProfileImage] = useState(false);
+  const previewObjectUrlRef = useRef(null);
 
   // Reviews state
   const [receivedReviews, setReceivedReviews] = useState([]);
@@ -40,6 +42,20 @@ export default function Profile() {
   const [image, setImage] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  useEffect(() => () => {
+    if (previewObjectUrlRef.current) {
+      URL.revokeObjectURL(previewObjectUrlRef.current);
+    }
+  }, []);
+
+  const resetImagePreview = (url) => {
+    if (previewObjectUrlRef.current) {
+      URL.revokeObjectURL(previewObjectUrlRef.current);
+      previewObjectUrlRef.current = null;
+    }
+    setImage(url || '');
+  };
 
   // Load profile from backend
   useEffect(() => {
@@ -161,90 +177,66 @@ export default function Profile() {
     setError('');
   };
 
-  // Upload image to backend
-  const handleImageChange = async (e) => {
+  // Select a photo locally. It is uploaded only when the user presses Save Changes.
+  const handleImageChange = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
 
     if (!file) return;
 
-    const allowedTypes = [
-      'image/jpeg',
-      'image/png',
-      'image/webp',
-    ];
-
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowedTypes.includes(file.type)) {
       setError('Please select a JPG, PNG, or WEBP image.');
-      e.target.value = '';
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
       setError('Image size must not exceed 5 MB.');
-      e.target.value = '';
       return;
     }
 
-    const token = localStorage.getItem('token');
-    const imageData = new FormData();
-
-    imageData.append('profileImage', file);
-
-    setUploading(true);
-    setError('');
-    setSuccess('');
-
-    try {
-      const response = await fetch(`${API_URL}/profile/image`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        body: imageData,
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || 'Image upload failed');
-      }
-
-      const imagePath = result.profileImage;
-      const imageUrl = assetUrl(imagePath);
-
-      setImage(imageUrl);
-
-      const updatedUser = {
-        ...user,
-        profileImage: imagePath,
-      };
-
-      setUser(updatedUser);
-
-      const savedUser = getSavedUser() || {};
-
-      localStorage.setItem(
-        'user',
-        JSON.stringify({
-          ...savedUser,
-          profileImage: imagePath,
-        })
-      );
-
-      setSuccess('Profile picture uploaded successfully!');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setUploading(false);
-      e.target.value = '';
+    if (previewObjectUrlRef.current) {
+      URL.revokeObjectURL(previewObjectUrlRef.current);
     }
+
+    const previewUrl = URL.createObjectURL(file);
+    previewObjectUrlRef.current = previewUrl;
+    setImage(previewUrl);
+    setPendingImageFile(file);
+    setRemoveProfileImage(false);
+    setError('');
+    setSuccess('Photo selected. Press Save Changes to upload it.');
   };
 
-  // Save profile information to MongoDB
+  const handleRemovePhoto = () => {
+    const hadSavedPhoto = Boolean(user?.profileImage);
+    resetImagePreview('');
+    setPendingImageFile(null);
+    setRemoveProfileImage(hadSavedPhoto);
+    setError('');
+    setSuccess(
+      hadSavedPhoto
+        ? 'Photo removal selected. Press Save Changes to apply it.'
+        : 'Selected photo cleared. No image was uploaded.'
+    );
+  };
+
+  // Save text fields and any staged photo change together in one request.
   const handleSave = async (e) => {
     e.preventDefault();
 
     const token = localStorage.getItem('token');
+    const profileData = new FormData();
+
+    Object.entries(formData).forEach(([key, value]) => {
+      profileData.append(key, value);
+    });
+
+    if (pendingImageFile) {
+      profileData.append('profileImage', pendingImageFile);
+    } else if (removeProfileImage) {
+      profileData.append('removeProfileImage', 'true');
+    }
 
     setSaving(true);
     setError('');
@@ -254,10 +246,9 @@ export default function Profile() {
       const response = await fetch(`${API_URL}/profile`, {
         method: 'PUT',
         headers: {
-          'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(formData),
+        body: profileData,
       });
 
       const result = await response.json();
@@ -272,16 +263,12 @@ export default function Profile() {
       };
 
       setUser(updatedUser);
+      setPendingImageFile(null);
+      setRemoveProfileImage(false);
+      resetImagePreview(result.user?.profileImage ? assetUrl(result.user.profileImage) : '');
 
       const savedUser = getSavedUser() || {};
-
-      localStorage.setItem(
-        'user',
-        JSON.stringify({
-          ...savedUser,
-          ...result.user,
-        })
-      );
+      localStorage.setItem('user', JSON.stringify({ ...savedUser, ...result.user }));
 
       setSuccess('Your profile has been updated successfully!');
     } catch (err) {
@@ -291,7 +278,7 @@ export default function Profile() {
     }
   };
 
-  // Cancel unsaved changes
+  // Discard all unsaved text and photo changes.
   const handleCancel = () => {
     setFormData({
       fullName: user.fullName || '',
@@ -301,12 +288,9 @@ export default function Profile() {
       profession: user.profession || '',
     });
 
-    setImage(
-      user.profileImage
-        ? assetUrl(user.profileImage)
-        : ''
-    );
-
+    setPendingImageFile(null);
+    setRemoveProfileImage(false);
+    resetImagePreview(user.profileImage ? assetUrl(user.profileImage) : '');
     setError('');
     setSuccess('');
   };
@@ -402,22 +386,38 @@ export default function Profile() {
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-              className="mb-1 rounded-xl border border-[#0f4c5c] px-5 py-2.5 text-sm font-semibold text-[#0f4c5c] transition hover:bg-[#0f4c5c] hover:text-white disabled:opacity-50"
-            >
-              {uploading ? 'Uploading...' : 'Change Photo'}
-            </button>
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={saving}
+                className="rounded-xl border border-[#0f4c5c] px-5 py-2.5 text-sm font-semibold text-[#0f4c5c] transition hover:bg-[#0f4c5c] hover:text-white disabled:opacity-50"
+              >
+                Change Photo
+              </button>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handleImageChange}
-              className="hidden"
-            />
+              {image && (
+                <button
+                  type="button"
+                  onClick={handleRemovePhoto}
+                  disabled={saving}
+                  className="rounded-xl border border-red-200 px-5 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                >
+                  Remove Photo
+                </button>
+              )}
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageChange}
+                className="hidden"
+              />
+              <p className="w-full text-xs text-slate-500">
+                Photo changes are only applied when you press Save Changes.
+              </p>
+            </div>
           </div>
 
           {/* Form */}
@@ -654,7 +654,7 @@ export default function Profile() {
               <button
                 type="button"
                 onClick={handleCancel}
-                disabled={saving || uploading}
+                disabled={saving}
                 className="rounded-xl border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
               >
                 Cancel
@@ -662,7 +662,7 @@ export default function Profile() {
 
               <button
                 type="submit"
-                disabled={saving || uploading}
+                disabled={saving}
                 className="rounded-xl bg-[#0f4c5c] px-7 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0c3f4d] disabled:opacity-50"
               >
                 {saving ? 'Saving...' : 'Save Changes'}

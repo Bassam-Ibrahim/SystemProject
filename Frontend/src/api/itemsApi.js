@@ -86,6 +86,14 @@ export const fetchItemMatches = async (itemId) => {
   return response.matches || [];
 };
 
+// Remove a just-uploaded image if the form that requested it cannot be saved.
+// The backend refuses deletion if the image is already referenced by an item or claim.
+export const deleteUploadedItemImage = (imageUrl) =>
+  apiRequest('/upload', {
+    method: 'DELETE',
+    body: { imageUrl },
+  });
+
 // Upload item image
 export async function uploadItemImage(file) {
   const formData = new FormData();

@@ -4,11 +4,13 @@ import { useItems } from '../../context/ItemsContext';
 import { formatDate } from '../../data/constants';
 import { ItemImage, StatusBadge, TypeBadge } from '../../components/user/ItemCard';
 import ImageUpload from '../../components/user/ImageUpload';
+import { cleanupUploadedImage, uploadImage } from '../../data/uploadImage';
 
 export default function CartPage() {
   const { selectedIds, getItem, removeSelected, clearSelected, submitClaim } = useItems();
   const [note, setNote] = useState('');
   const [evidence, setEvidence] = useState('');
+  const [evidenceFile, setEvidenceFile] = useState(null);
   const [submittedCount, setSubmittedCount] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -18,14 +20,26 @@ export default function CartPage() {
   const handleSubmit = async () => {
     setError('');
     setSubmitting(true);
+    let uploadedEvidenceUrl = '';
 
     try {
       const count = selected.length;
-      await submitClaim(note.trim(), evidence);
+      if (evidenceFile) {
+        uploadedEvidenceUrl = await uploadImage(evidenceFile);
+      }
+      await submitClaim(note.trim(), uploadedEvidenceUrl || evidence);
       setSubmittedCount(count);
       setNote('');
       setEvidence('');
+      setEvidenceFile(null);
     } catch (err) {
+      if (uploadedEvidenceUrl) {
+        try {
+          await cleanupUploadedImage(uploadedEvidenceUrl);
+        } catch (cleanupError) {
+          console.error('Could not clean up unused claim evidence:', cleanupError.message);
+        }
+      }
       setError(err.message);
     } finally {
       setSubmitting(false);
@@ -153,7 +167,14 @@ export default function CartPage() {
           </div>
 
           <div>
-            <ImageUpload value={evidence} onChange={setEvidence} label="Evidence photo" />
+            <ImageUpload
+              value={evidence}
+              onChange={setEvidence}
+              pendingFile={evidenceFile}
+              onFileChange={setEvidenceFile}
+              label="Evidence photo"
+              disabled={submitting}
+            />
             <p className="mt-1.5 text-xs text-slate-500">
               A photo helps the staff verify your request: proof that the item is yours, or a photo
               of the item you found.

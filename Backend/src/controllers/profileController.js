@@ -37,8 +37,19 @@ const getProfile = async (req, res) => {
 };
 
 const updateProfile = async (req, res) => {
+  let uploaded = null;
+
   try {
-    const { fullName, college, department, phone, profession } = req.body;
+    const { fullName, college, department, phone, profession } = req.body || {};
+    const removeProfileImage = req.body?.removeProfileImage === 'true';
+
+    if (req.file && !hasImageSignature(req.file.buffer)) {
+      return res.status(400).json({
+        success: false,
+        message: 'The file is not a valid JPG, PNG or WEBP image.',
+      });
+    }
+
     const user = await User.findById(req.user.userId);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 
@@ -74,7 +85,39 @@ const updateProfile = async (req, res) => {
       profile.profession = profession.trim();
     }
 
+    const oldImage = profile.profileImage;
+    const oldPublicId = profile.profileImagePublicId;
+
+    if (req.file) {
+      uploaded = await uploadImageBuffer(req.file.buffer, {
+        folder: 'profiles',
+        userId: user._id.toString(),
+        mimetype: req.file.mimetype,
+        filename: req.file.originalname,
+      });
+      profile.profileImage = uploaded.url;
+      profile.profileImagePublicId = uploaded.publicId;
+    } else if (removeProfileImage) {
+      profile.profileImage = '';
+      profile.profileImagePublicId = '';
+    }
+
     await profile.save();
+
+    // Only remove the old asset after the replacement/removal is committed in MongoDB.
+    if (oldImage && oldImage !== profile.profileImage) {
+      if (oldPublicId) {
+        try {
+          await deleteCloudinaryImage(oldPublicId);
+        } catch (deleteError) {
+          console.error('Old profile cloud image deletion error:', deleteError.message);
+        }
+      } else if (oldImage.startsWith('/uploads/profiles/')) {
+        deleteLegacyProfileImage(oldImage);
+      }
+    }
+
+    uploaded = null; // The new asset is now referenced by the saved profile.
 
     return res.status(200).json({
       success: true,
@@ -93,8 +136,19 @@ const updateProfile = async (req, res) => {
       },
     });
   } catch (error) {
+    if (uploaded?.publicId) {
+      try {
+        await deleteCloudinaryImage(uploaded.publicId);
+      } catch (deleteError) {
+        console.error('Failed to clean up incomplete profile update upload:', deleteError.message);
+      }
+    }
+
     console.error('Update profile error:', error.message);
-    return res.status(500).json({ success: false, message: 'Internal server error' });
+    const message = error.message?.startsWith('Cloud image storage is not configured')
+      ? error.message
+      : 'Failed to update profile. Please try again.';
+    return res.status(500).json({ success: false, message });
   }
 };
 
@@ -110,67 +164,4 @@ const deleteLegacyProfileImage = (imageUrl) => {
   });
 };
 
-const uploadProfileImage = async (req, res) => {
-  let uploaded = null;
-
-  try {
-    if (!req.file) return res.status(400).json({ success: false, message: 'Please select an image' });
-    if (!hasImageSignature(req.file.buffer)) {
-      return res.status(400).json({ success: false, message: 'The file is not a valid JPG, PNG or WEBP image.' });
-    }
-
-    const user = await User.findById(req.user.userId);
-    if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-
-    const profile = await Profile.findOne({ user: user._id });
-    if (!profile) return res.status(404).json({ success: false, message: 'User profile not found' });
-
-    uploaded = await uploadImageBuffer(req.file.buffer, {
-      folder: 'profiles',
-      userId: user._id.toString(),
-      mimetype: req.file.mimetype,
-      filename: req.file.originalname,
-    });
-
-    const oldImage = profile.profileImage;
-    const oldPublicId = profile.profileImagePublicId;
-
-    profile.profileImage = uploaded.url;
-    profile.profileImagePublicId = uploaded.publicId;
-    await profile.save();
-
-    // Delete the previous cloud image only after the new URL is safely saved.
-    if (oldPublicId && oldPublicId !== uploaded.publicId) {
-      try {
-        await deleteCloudinaryImage(oldPublicId);
-      } catch (deleteError) {
-        console.error('Old profile cloud image deletion error:', deleteError.message);
-      }
-    } else if (oldImage && oldImage.startsWith('/uploads/profiles/')) {
-      deleteLegacyProfileImage(oldImage);
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: 'Profile image uploaded successfully',
-      profileImage: profile.profileImage,
-      user: { id: user._id, fullName: profile.fullName, profileImage: profile.profileImage },
-    });
-  } catch (error) {
-    if (uploaded?.publicId) {
-      try {
-        await deleteCloudinaryImage(uploaded.publicId);
-      } catch (deleteError) {
-        console.error('Failed to clean up incomplete profile upload:', deleteError.message);
-      }
-    }
-
-    console.error('Upload profile image error:', error.message);
-    const message = error.message?.startsWith('Cloud image storage is not configured')
-      ? error.message
-      : 'Profile image upload to cloud storage failed. Please try again.';
-    return res.status(500).json({ success: false, message });
-  }
-};
-
-module.exports = { getProfile, updateProfile, uploadProfileImage };
+module.exports = { getProfile, updateProfile };
