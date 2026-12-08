@@ -9,6 +9,8 @@ import AuthLayout, {
   SubmitButton,
 } from '../components/AuthLayout';
 
+import { apiRequest } from '../api/client';
+
 export default function Login() {
   const navigate = useNavigate();
 
@@ -38,41 +40,32 @@ export default function Login() {
     try {
       setLoading(true);
 
-      const response = await fetch(
-        'http://localhost:5000/api/auth/login',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            email: formData.email,
-            password: formData.password,
-          }),
-        }
-      );
+      // Login using the same API client as the rest of the app
+      const data = await apiRequest('/auth/login', {
+        method: 'POST',
+        body: {
+          email: formData.email.trim(),
+          password: formData.password,
+        },
+      });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        setError(data.message || 'Login failed. Please try again.');
-        return;
-      }
-
+      // Save authentication data
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
 
+      // Redirect according to account type
       const dashboardRoutes = {
         student: '/student/dashboard',
         staff: '/staff/dashboard',
         admin: '/admin/dashboard',
       };
 
-      const dashboard = dashboardRoutes[data.user.accountType];
+      const dashboard = dashboardRoutes[data.user?.accountType];
 
       if (!dashboard) {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
+
         setError('Unknown account type.');
         return;
       }
@@ -83,7 +76,7 @@ export default function Login() {
       console.error('Login error:', err);
 
       setError(
-        'Cannot connect to the server. Make sure the backend is running.'
+        err.message || 'Login failed. Please try again.'
       );
     } finally {
       setLoading(false);

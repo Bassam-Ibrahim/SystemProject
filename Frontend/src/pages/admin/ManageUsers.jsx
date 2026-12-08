@@ -1,8 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-const API_URL = "http://localhost:5000/api/admin";
-
+const API_URL = `${(import.meta.env.VITE_API_URL || '').replace(/\/$/, '')}/admin`;
 function Icon({ name, size = 20, className = "" }) {
   const icons = {
     users: (
