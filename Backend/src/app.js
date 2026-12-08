@@ -12,7 +12,8 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Static folder for uploaded images
+// Legacy local images remain readable during migration. New uploads go directly
+// from Multer memory storage to Cloudinary and never write to this directory.
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // Routes (هتفعل تلقائي لما الفريق يكتب الكود بتاعهم)

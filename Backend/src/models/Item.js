@@ -24,8 +24,9 @@ const itemSchema = new mongoose.Schema(
     location: { type: String, required: true, trim: true, minlength: 2, maxlength: 100 },
     date: { type: Date, required: true },
 
-    // Only the file path is stored (e.g. /uploads/items/xxx.jpg); the image itself lives on disk
+    // The image is stored in Cloudinary; MongoDB keeps its delivery URL and public ID.
     imageUrl: { type: String, default: '' },
+    imagePublicId: { type: String, default: '' },
 
     // The user who posted the item
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

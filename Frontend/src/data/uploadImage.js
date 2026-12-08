@@ -1,7 +1,7 @@
 import { uploadItemImage } from '../api/itemsApi';
 
-// Uploads the file to the backend and returns the saved image path
-// (for example /uploads/items/xxx.jpg). Only this path is stored in MongoDB.
+// Uploads through the backend to Cloudinary and returns its public HTTPS URL.
+// MongoDB stores this URL; image bytes are not stored in MongoDB or on the app server.
 export async function uploadImage(file) {
   return uploadItemImage(file);
 }

@@ -2,7 +2,7 @@ const Item = require('../models/Item');
 const Claim = require('../models/Claim');
 const { removeItemImage } = require('./helpers');
 
-// Delete an uploaded image from disk only if no post and no claim still uses it
+// Delete a cloud or legacy image only if no post and no claim still uses it
 // (one evidence photo can be shared by several claims sent together).
 const removeImageIfUnused = async (imageUrl) => {
   if (!imageUrl) return;
@@ -12,7 +12,7 @@ const removeImageIfUnused = async (imageUrl) => {
     Claim.exists({ evidenceImage: imageUrl }),
   ]);
 
-  if (!usedByItem && !usedByClaim) removeItemImage(imageUrl);
+  if (!usedByItem && !usedByClaim) await removeItemImage(imageUrl);
 };
 
 // Delete all claims of a post, then clean up their evidence photos

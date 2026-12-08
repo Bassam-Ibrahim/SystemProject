@@ -6,6 +6,7 @@ const {
   isValidId,
   isOwnUploadedImage,
 } = require('../utils/helpers');
+const { getOwnedItemImagePublicId } = require('../utils/cloudinary');
 
 const {
   serializeMyClaim,
@@ -65,6 +66,7 @@ const createClaims = async (req, res) => {
     }
 
     let evidenceUrl = '';
+    let evidenceImagePublicId = '';
 
     if (
       evidenceImage !== undefined &&
@@ -76,6 +78,7 @@ const createClaims = async (req, res) => {
       }
 
       evidenceUrl = evidenceImage;
+      evidenceImagePublicId = getOwnedItemImagePublicId(evidenceImage, userId) || '';
     }
 
     const items = await Item.find({
@@ -148,6 +151,7 @@ const createClaims = async (req, res) => {
         claimant: userId,
         proofDescription: noteText,
         evidenceImage: evidenceUrl,
+        evidenceImagePublicId,
       }))
     );
 

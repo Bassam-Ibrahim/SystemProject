@@ -1,10 +1,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { assetUrl } from '../api/client';
 
-const API_URL = 'http://localhost:5000/api/users';
-const SERVER_URL = 'http://localhost:5000';
-const REVIEWS_API_URL = 'http://localhost:5000/api/reviews';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = `${API_BASE_URL.replace(/\/$/, '')}/users`;
+const REVIEWS_API_URL = `${API_BASE_URL.replace(/\/$/, '')}/reviews`;
 
 const getSavedUser = () => {
   try {
@@ -77,7 +78,7 @@ export default function Profile() {
 
         setImage(
           profile.profileImage
-            ? `${SERVER_URL}${profile.profileImage}`
+            ? assetUrl(profile.profileImage)
             : ''
         );
 
@@ -209,7 +210,7 @@ export default function Profile() {
       }
 
       const imagePath = result.profileImage;
-      const imageUrl = `${SERVER_URL}${imagePath}`;
+      const imageUrl = assetUrl(imagePath);
 
       setImage(imageUrl);
 
@@ -302,7 +303,7 @@ export default function Profile() {
 
     setImage(
       user.profileImage
-        ? `${SERVER_URL}${user.profileImage}`
+        ? assetUrl(user.profileImage)
         : ''
     );
 

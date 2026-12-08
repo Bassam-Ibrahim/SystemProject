@@ -28,6 +28,11 @@ const claimSchema = new mongoose.Schema(
       default: '',
     },
 
+    evidenceImagePublicId: {
+      type: String,
+      default: '',
+    },
+
     // Admin decision: pending | approved | rejected
     status: {
       type: String,

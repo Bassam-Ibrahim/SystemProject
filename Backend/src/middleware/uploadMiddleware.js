@@ -1,41 +1,21 @@
-const multer = require("multer");
-const path = require("path");
-const fs = require("fs");
+const multer = require('multer');
 
-const uploadDir = path.join(__dirname, "../../uploads/profiles");
-
-// Create upload directory if it doesn't exist
-fs.mkdirSync(uploadDir, { recursive: true });
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-
-  filename: (req, file, cb) => {
-    const extension = path.extname(file.originalname).toLowerCase();
-    const uniqueName = `profile-${req.user.userId}-${Date.now()}${extension}`;
-
-    cb(null, uniqueName);
-  },
-});
+const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-
-  if (allowedTypes.includes(file.mimetype)) {
+  if (ALLOWED_TYPES.has(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error("Only JPG, PNG, and WEBP images are allowed."));
+    cb(new Error('Only JPG, PNG, and WEBP images are allowed.'));
   }
 };
 
+// Keep the file in memory only. The controller sends its buffer to Cloudinary;
+// no temporary image is written to the server's local filesystem.
 const uploadProfileImage = multer({
-  storage,
+  storage: multer.memoryStorage(),
   fileFilter,
-  limits: {
-    fileSize: 5 * 1024 * 1024,
-  },
-}).single("profileImage");
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+}).single('profileImage');
 
 module.exports = uploadProfileImage;

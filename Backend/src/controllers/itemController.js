@@ -7,11 +7,12 @@ const {
   getInitialStatus,
 } = require('../utils/constants');
 const {
-  ITEM_IMAGE_URL_REGEX,
+  isOwnUploadedImage,
   isValidId,
   escapeRegex,
   queryString,
 } = require('../utils/helpers');
+const { getOwnedItemImagePublicId } = require('../utils/cloudinary');
 const { deleteClaimsForItem, removeImageIfUnused } = require('../utils/cleanup');
 const { serializeItem, toDateString } = require('../utils/serializers');
 
@@ -83,16 +84,14 @@ const validateItemFields = (body, { requireAll, userId }) => {
 
     const url = body.imageUrl.trim();
 
-    // Only images uploaded by the same user through /api/upload are accepted
-    if (
-      url !== '' &&
-      (!ITEM_IMAGE_URL_REGEX.test(url) ||
-        !url.startsWith(`/uploads/items/item-${userId}-`))
-    ) {
+    // Only images uploaded by this user through /api/upload are accepted.
+    // Legacy local URLs remain temporarily valid until the migration script runs.
+    if (url !== '' && !isOwnUploadedImage(url, userId)) {
       return { error: 'Invalid image' };
     }
 
     data.imageUrl = url;
+    data.imagePublicId = url ? (getOwnedItemImagePublicId(url, userId) || '') : '';
   }
 
   return { data };

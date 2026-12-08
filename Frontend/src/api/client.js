@@ -6,8 +6,8 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 // Server address without "/api" (used to build image links)
 export const API_ORIGIN = API_URL.replace(/\/api\/?$/, '');
 
-// Images are saved by the backend as "/uploads/items/xxx.jpg".
-// This turns that path into a full link the <img> tag can load.
+// Cloudinary URLs are returned as-is. Legacy local /uploads paths are
+// still resolved against the API origin during the one-time migration period.
 export const assetUrl = (path) => {
   if (!path) return '';
   if (/^(https?:|blob:|data:)/.test(path)) return path;
