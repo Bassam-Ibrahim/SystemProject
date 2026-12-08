@@ -221,6 +221,16 @@ export default function Profile() {
     );
   };
 
+  // Revert only the photo selection without discarding other profile edits.
+  const handleCancelPhotoChange = () => {
+    setPendingImageFile(null);
+    setRemoveProfileImage(false);
+    resetImagePreview(user?.profileImage ? assetUrl(user.profileImage) : '');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setError('');
+    setSuccess('Photo changes discarded.');
+  };
+
   // Save text fields and any staged photo change together in one request.
   const handleSave = async (e) => {
     e.preventDefault();
@@ -327,7 +337,7 @@ export default function Profile() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl py-6">
+    <div className="mx-auto w-full max-w-6xl py-6 sm:py-8">
 
       {/* Page Header */}
       <div className="mb-8">
@@ -346,66 +356,75 @@ export default function Profile() {
 
       {/* Profile Card */}
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-
         {/* Cover */}
-        <div className="relative h-40 overflow-hidden bg-gradient-to-r from-[#0c3f4d] via-[#0f7182] to-[#56a5a8]">
-          <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full border-[35px] border-white/10" />
-          <div className="absolute -bottom-20 left-1/3 h-48 w-48 rounded-full bg-white/5" />
+        <div className="relative h-36 overflow-hidden bg-gradient-to-r from-[#0c3f4d] via-[#0f7182] to-[#56a5a8] sm:h-44">
+          <div className="absolute -right-12 -top-24 h-72 w-72 rounded-full border-[38px] border-white/10" />
+          <div className="absolute -bottom-24 left-[35%] h-56 w-56 rounded-full bg-white/5" />
+          <div className="absolute inset-x-0 bottom-0 h-px bg-white/15" />
         </div>
 
-        <div className="px-6 pb-8 sm:px-10">
-
-          {/* Avatar Section */}
-          <div className="-mt-16 flex flex-col gap-5 sm:flex-row sm:items-end">
-
-            <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-[#e8f1f2] shadow-md">
+        <div className="px-5 pb-8 sm:px-8 lg:px-10">
+          {/* Profile identity and photo actions */}
+          <div className="-mt-12 grid grid-cols-1 gap-x-6 gap-y-4 sm:-mt-14 sm:grid-cols-[8rem_minmax(0,1fr)] lg:grid-cols-[8rem_minmax(0,1fr)_auto]">
+            <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border-[5px] border-white bg-[#e8f1f2] shadow-lg sm:h-32 sm:w-32">
               {image ? (
                 <img
                   src={image}
-                  alt="Profile"
+                  alt="Profile photo preview"
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center text-4xl font-bold text-[#0f4c5c]">
+                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#e8f1f2] to-[#d7e9eb] text-4xl font-bold text-[#0f4c5c]">
                   {formData.fullName.charAt(0).toUpperCase() || 'U'}
                 </div>
               )}
             </div>
 
-            <div className="flex-1 pb-1">
-              <h2 className="text-2xl font-bold text-[#0c3f4d]">
+            <div className="min-w-0 sm:pt-14">
+              <h2 className="break-words text-xl font-bold leading-tight text-[#0c3f4d] sm:text-2xl">
                 {formData.fullName || 'Your Name'}
               </h2>
-
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 break-all text-sm text-slate-500">
                 {user.email}
               </p>
-
               <span className="mt-3 inline-flex rounded-full bg-[#e8f1f2] px-4 py-1 text-xs font-bold text-[#0f4c5c]">
                 {accountLabel}
               </span>
             </div>
 
-            <div className="mb-1 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={saving}
-                className="rounded-xl border border-[#0f4c5c] px-5 py-2.5 text-sm font-semibold text-[#0f4c5c] transition hover:bg-[#0f4c5c] hover:text-white disabled:opacity-50"
-              >
-                Change Photo
-              </button>
-
-              {image && (
+            <div className="flex min-w-0 flex-col items-start gap-2 sm:col-start-2 sm:row-start-2 lg:col-start-3 lg:row-start-1 lg:pt-14">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleRemovePhoto}
+                  onClick={() => fileInputRef.current?.click()}
                   disabled={saving}
-                  className="rounded-xl border border-red-200 px-5 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                  className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#0f4c5c] px-4 py-2.5 text-sm font-semibold text-[#0f4c5c] transition hover:bg-[#0f4c5c] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f4c5c]/30 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Remove Photo
+                  {image ? 'Change Photo' : 'Upload Photo'}
                 </button>
-              )}
+
+                {image && (
+                  <button
+                    type="button"
+                    onClick={handleRemovePhoto}
+                    disabled={saving}
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Remove Photo
+                  </button>
+                )}
+
+                {(pendingImageFile || removeProfileImage) && (
+                  <button
+                    type="button"
+                    onClick={handleCancelPhotoChange}
+                    disabled={saving}
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Undo
+                  </button>
+                )}
+              </div>
 
               <input
                 ref={fileInputRef}
@@ -414,8 +433,8 @@ export default function Profile() {
                 onChange={handleImageChange}
                 className="hidden"
               />
-              <p className="w-full text-xs text-slate-500">
-                Photo changes are only applied when you press Save Changes.
+              <p className="max-w-sm text-xs leading-5 text-slate-500">
+                Choose a JPG, PNG, or WEBP image up to 5 MB. Changes are saved only when you press Save Changes.
               </p>
             </div>
           </div>

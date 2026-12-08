@@ -288,6 +288,9 @@ export default function MainLayout() {
 
   useEffect(() => {
     setMenuOpen(false);
+    // Start each route at the top instead of leaving new page content
+    // partially hidden underneath the sticky navigation bar.
+    window.scrollTo(0, 0);
   }, [location.pathname]);
 
   const handleLogout = () => {
