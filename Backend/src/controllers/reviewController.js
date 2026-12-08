@@ -15,8 +15,8 @@ const getReviews = async (req, res) => {
     const reviews = await Review.find({
       reviewType: 'transaction',
     })
-      .populate('author', 'fullName')
-      .populate('recipient', 'fullName')
+      .populate({ path: 'author', populate: { path: 'profile', select: 'fullName user' } })
+      .populate({ path: 'recipient', populate: { path: 'profile', select: 'fullName user' } })
       .sort({ createdAt: -1 })
       .lean();
 
@@ -29,11 +29,11 @@ const getReviews = async (req, res) => {
         comment: review.comment,
         author: {
           id: String(review.author?._id || ''),
-          fullName: review.author?.fullName || 'Anonymous',
+          fullName: review.author?.profile?.fullName || 'Anonymous',
         },
         recipient: {
           id: String(review.recipient?._id || ''),
-          fullName: review.recipient?.fullName || 'User',
+          fullName: review.recipient?.profile?.fullName || 'User',
         },
         createdAt: review.createdAt,
       })),
@@ -150,8 +150,8 @@ const createTransactionReview = async (req, res) => {
       comment: text,
     });
 
-    await review.populate('author', 'fullName');
-    await review.populate('recipient', 'fullName');
+    await review.populate({ path: 'author', populate: { path: 'profile', select: 'fullName user' } });
+    await review.populate({ path: 'recipient', populate: { path: 'profile', select: 'fullName user' } });
 
     return res.status(201).json({
       success: true,
@@ -162,11 +162,11 @@ const createTransactionReview = async (req, res) => {
         comment: review.comment,
         author: {
           id: String(review.author._id),
-          fullName: review.author.fullName,
+          fullName: review.author.profile.fullName,
         },
         recipient: {
           id: String(review.recipient._id),
-          fullName: review.recipient.fullName,
+          fullName: review.recipient.profile.fullName,
         },
         createdAt: review.createdAt,
       },
@@ -193,7 +193,7 @@ const getUserTransactionReviews = async (req, res) => {
       recipient: req.params.userId,
       reviewType: 'transaction',
     })
-      .populate('author', 'fullName')
+      .populate({ path: 'author', populate: { path: 'profile', select: 'fullName user' } })
       .sort({ createdAt: -1 })
       .lean();
 
@@ -204,7 +204,7 @@ const getUserTransactionReviews = async (req, res) => {
         id: String(review._id),
         rating: review.rating,
         comment: review.comment,
-        author: review.author?.fullName || 'Anonymous',
+        author: review.author?.profile?.fullName || 'Anonymous',
         createdAt: review.createdAt,
       })),
     });

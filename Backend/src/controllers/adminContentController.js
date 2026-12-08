@@ -24,13 +24,14 @@ const fail = (res, status, message) =>
 
 const populateClaim = (query) =>
   query
-    .populate('claimant', 'fullName email phone')
+    .populate({ path: 'claimant', select: 'email', populate: { path: 'profile', select: 'fullName phone user' } })
     .populate({
       path: 'item',
       select: 'title category type location user',
       populate: {
         path: 'user',
-        select: 'fullName',
+        select: 'email',
+        populate: { path: 'profile', select: 'fullName user' },
       },
     });
 
@@ -40,7 +41,7 @@ const populateClaim = (query) =>
 const getAllPosts = async (req, res) => {
   try {
     const posts = await Item.find()
-      .populate('user', 'fullName email')
+      .populate({ path: 'user', select: 'email', populate: { path: 'profile', select: 'fullName user' } })
       .sort({ createdAt: -1 })
       .lean();
 
@@ -64,10 +65,7 @@ const reviewPost = (decision) => async (req, res) => {
       return fail(res, 400, 'Invalid post ID');
     }
 
-    const item = await Item.findById(id).populate(
-      'user',
-      'fullName email'
-    );
+    const item = await Item.findById(id).populate({ path: 'user', select: 'email', populate: { path: 'profile', select: 'fullName user' } });
 
     if (!item) {
       return fail(res, 404, 'Post not found');
@@ -161,10 +159,7 @@ const approveClaim = async (req, res) => {
       return fail(res, 400, 'Invalid claim ID');
     }
 
-    const claim = await Claim.findById(id).populate(
-      'claimant',
-      'fullName phone'
-    );
+    const claim = await Claim.findById(id).populate({ path: 'claimant', select: 'email', populate: { path: 'profile', select: 'fullName phone user' } });
 
     if (!claim) {
       return fail(res, 404, 'Claim not found');
@@ -240,8 +235,8 @@ const approveClaim = async (req, res) => {
           : 'An ownership claim has been approved!',
 
         message: isFoundReport
-          ? `${claim.claimant?.fullName || 'A user'} has found your lost item. You can contact them to arrange its return.`
-          : `${claim.claimant?.fullName || 'A user'} has been approved as the owner of the found item.`,
+          ? `${claim.claimant?.profile?.fullName || 'A user'} has found your lost item. You can contact them to arrange its return.`
+          : `${claim.claimant?.profile?.fullName || 'A user'} has been approved as the owner of the found item.`,
 
         type: isFoundReport
           ? 'item_found'
@@ -250,8 +245,8 @@ const approveClaim = async (req, res) => {
         relatedItem: item._id,
         relatedClaim: claim._id,
 
-        senderName: claim.claimant?.fullName || 'Unknown',
-        senderPhone: claim.claimant?.phone || '',
+        senderName: claim.claimant?.profile?.fullName || 'Unknown',
+        senderPhone: claim.claimant?.profile?.phone || '',
       });
     } catch (notificationError) {
       console.error(
@@ -355,13 +350,14 @@ const getStats = async (req, res) => {
       User.find({
         accountType: userTypes,
       })
-        .select('fullName accountType status createdAt')
+        .select('accountType status createdAt')
+        .populate({ path: 'profile', select: 'fullName user' })
         .sort({ createdAt: -1 })
         .limit(3)
         .lean(),
 
       Item.find()
-        .populate('user', 'fullName')
+        .populate({ path: 'user', select: 'email', populate: { path: 'profile', select: 'fullName user' } })
         .select('title type user createdAt')
         .sort({ createdAt: -1 })
         .limit(3)
@@ -379,8 +375,8 @@ const getStats = async (req, res) => {
         title: `New ${user.accountType} registration`,
         description:
           user.status === 'pending'
-            ? `${user.fullName} is waiting for approval.`
-            : `${user.fullName} registered.`,
+            ? `${user.profile?.fullName || 'A user'} is waiting for approval.`
+            : `${user.profile?.fullName || 'A user'} registered.`,
         createdAt: user.createdAt,
       })),
 
@@ -388,7 +384,7 @@ const getStats = async (req, res) => {
         type: 'post',
         title: `New ${post.type} item post`,
         description: `"${post.title}" posted by ${
-          post.user?.fullName || 'Unknown'
+          post.user?.profile?.fullName || 'Unknown'
         }.`,
         createdAt: post.createdAt,
       })),
@@ -397,7 +393,7 @@ const getStats = async (req, res) => {
         type: 'claim',
         title: 'Ownership claim submitted',
         description: `${
-          claim.claimant?.fullName || 'Unknown'
+          claim.claimant?.profile?.fullName || 'Unknown'
         } claimed "${
           claim.item?.title || 'a deleted item'
         }".`,

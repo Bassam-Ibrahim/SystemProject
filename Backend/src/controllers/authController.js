@@ -1,5 +1,6 @@
 
 const User = require("../models/User");
+const Profile = require("../models/Profile");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 
@@ -177,38 +178,44 @@ const register = async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    const userData = {
-      fullName: fullName.trim(),
+    const newUser = await User.create({
       email: normalizedEmail,
       passwordHash,
       accountType,
-      college: college.trim(),
-      department: department.trim(),
-      phone: normalizedPhone,
       status: "pending",
-    };
+    });
 
-    if (accountType === "student") {
-      userData.nationalId = nationalId.trim();
+    let profile;
+    try {
+      const profileData = {
+        user: newUser._id,
+        fullName: fullName.trim(),
+        college: college.trim(),
+        department: department.trim(),
+        phone: normalizedPhone,
+      };
+
+      if (accountType === "student") profileData.nationalId = nationalId.trim();
+      if (accountType === "staff") profileData.profession = profession.trim();
+
+      profile = await Profile.create(profileData);
+    } catch (profileError) {
+      // Do not leave an account without its required profile.
+      await User.deleteOne({ _id: newUser._id });
+      throw profileError;
     }
-
-    if (accountType === "staff") {
-      userData.profession = profession.trim();
-    }
-
-    const newUser = await User.create(userData);
 
     return res.status(201).json({
       message:
         "Registration submitted successfully. Please wait for admin approval.",
       user: {
         id: newUser._id,
-        fullName: newUser.fullName,
+        fullName: profile.fullName,
         email: newUser.email,
         accountType: newUser.accountType,
-        college: newUser.college,
-        department: newUser.department,
-        phone: newUser.phone,
+        college: profile.college,
+        department: profile.department,
+        phone: profile.phone,
         status: newUser.status,
       },
     });
@@ -325,6 +332,13 @@ const login = async (req, res) => {
       throw new Error("JWT_SECRET is not configured");
     }
 
+    const profile = await Profile.findOne({ user: user._id });
+
+    if (!profile) {
+      console.error(`Profile missing for user ${user._id}`);
+      return res.status(500).json({ message: "User profile is not configured" });
+    }
+
     const token = jwt.sign(
       {
         userId: user._id.toString(),
@@ -341,12 +355,12 @@ const login = async (req, res) => {
       token,
       user: {
         id: user._id,
-        fullName: user.fullName,
+        fullName: profile.fullName,
         email: user.email,
         accountType: user.accountType,
-        college: user.college,
-        department: user.department,
-        phone: user.phone,
+        college: profile.college,
+        department: profile.department,
+        phone: profile.phone,
         status: user.status,
       },
     });

@@ -1,206 +1,126 @@
-
 const User = require("../models/User");
+const Profile = require("../models/Profile");
 const fs = require("fs");
 const path = require("path");
 
-// GET CURRENT USER PROFILE
 const getProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user.userId)
-      .select("+nationalId");
+    const user = await User.findById(req.user.userId);
+    if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
+    const profile = await Profile.findOne({ user: user._id }).select("+nationalId");
+    if (!profile) return res.status(404).json({ success: false, message: "User profile not found" });
 
     return res.status(200).json({
       success: true,
       user: {
         id: user._id,
-        fullName: user.fullName,
+        fullName: profile.fullName,
         email: user.email,
         accountType: user.accountType,
-        nationalId: user.nationalId,
-        college: user.college,
-        department: user.department,
-        phone: user.phone,
-        profession: user.profession,
+        nationalId: profile.nationalId,
+        college: profile.college,
+        department: profile.department,
+        phone: profile.phone,
+        profession: profile.profession,
         status: user.status,
-        profileImage: user.profileImage,
+        profileImage: profile.profileImage,
         createdAt: user.createdAt,
       },
     });
   } catch (error) {
     console.error("Get profile error:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Internal server error",
-    });
+    return res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
 
-// UPDATE CURRENT USER PROFILE
 const updateProfile = async (req, res) => {
   try {
-    const {
-      fullName,
-      college,
-      department,
-      phone,
-      profession,
-    } = req.body;
-
+    const { fullName, college, department, phone, profession } = req.body;
     const user = await User.findById(req.user.userId);
+    if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
+    const profile = await Profile.findOne({ user: user._id });
+    if (!profile) return res.status(404).json({ success: false, message: "User profile not found" });
 
-    // Update Full Name
     if (fullName !== undefined) {
-      if (
-        typeof fullName !== "string" ||
-        fullName.trim().length < 2
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid full name",
-        });
+      if (typeof fullName !== "string" || fullName.trim().length < 2) {
+        return res.status(400).json({ success: false, message: "Invalid full name" });
       }
-
-      user.fullName = fullName.trim();
+      profile.fullName = fullName.trim();
     }
 
-    // Update College
     if (college !== undefined && user.accountType !== "admin") {
-      if (typeof college !== "string" || !college.trim()) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid college",
-        });
-      }
-
-      user.college = college.trim();
+      if (typeof college !== "string" || !college.trim()) return res.status(400).json({ success: false, message: "Invalid college" });
+      profile.college = college.trim();
     }
 
-    // Update Department
     if (department !== undefined && user.accountType !== "admin") {
-      if (typeof department !== "string" || !department.trim()) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid department",
-        });
-      }
-
-      user.department = department.trim();
+      if (typeof department !== "string" || !department.trim()) return res.status(400).json({ success: false, message: "Invalid department" });
+      profile.department = department.trim();
     }
 
-    // Update Phone
     if (phone !== undefined && user.accountType !== "admin") {
-      if (
-        typeof phone !== "string" ||
-        !/^[+0-9\s()-]{7,20}$/.test(phone.trim())
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid mobile number",
-        });
+      if (typeof phone !== "string" || !/^[+0-9\s()-]{7,20}$/.test(phone.trim())) {
+        return res.status(400).json({ success: false, message: "Invalid mobile number" });
       }
-
-      user.phone = phone.trim();
+      profile.phone = phone.trim();
     }
 
-    // Update Profession (Staff Only)
     if (profession !== undefined && user.accountType === "staff") {
-      if (
-        typeof profession !== "string" ||
-        profession.trim().length < 2
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid profession",
-        });
-      }
-
-      user.profession = profession.trim();
+      if (typeof profession !== "string" || profession.trim().length < 2) return res.status(400).json({ success: false, message: "Invalid profession" });
+      profile.profession = profession.trim();
     }
 
-    await user.save();
+    await profile.save();
 
     return res.status(200).json({
       success: true,
       message: "Profile updated successfully",
       user: {
         id: user._id,
-        fullName: user.fullName,
+        fullName: profile.fullName,
         email: user.email,
         accountType: user.accountType,
-        college: user.college,
-        department: user.department,
-        phone: user.phone,
-        profession: user.profession,
+        college: profile.college,
+        department: profile.department,
+        phone: profile.phone,
+        profession: profile.profession,
         status: user.status,
-        profileImage: user.profileImage,
+        profileImage: profile.profileImage,
       },
     });
   } catch (error) {
     console.error("Update profile error:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Internal server error",
-    });
+    return res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
 
-// UPLOAD PROFILE IMAGE
 const uploadProfileImage = async (req, res) => {
   try {
-    if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        message: "Please select an image",
-      });
-    }
+    if (!req.file) return res.status(400).json({ success: false, message: "Please select an image" });
 
     const user = await User.findById(req.user.userId);
-
     if (!user) {
-      // Remove uploaded file if user doesn't exist
       fs.unlink(req.file.path, () => {});
-
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
+      return res.status(404).json({ success: false, message: "User not found" });
     }
 
-    const oldImage = user.profileImage;
+    const profile = await Profile.findOne({ user: user._id });
+    if (!profile) {
+      fs.unlink(req.file.path, () => {});
+      return res.status(404).json({ success: false, message: "User profile not found" });
+    }
 
-    user.profileImage = `/uploads/profiles/${req.file.filename}`;
+    const oldImage = profile.profileImage;
+    profile.profileImage = `/uploads/profiles/${req.file.filename}`;
+    await profile.save();
 
-    await user.save();
-
-    // Delete previous profile image after successful save
     if (oldImage && oldImage.startsWith("/uploads/profiles/")) {
-      const oldImagePath = path.join(
-        __dirname,
-        "../../uploads/profiles",
-        path.basename(oldImage)
-      );
-
+      const oldImagePath = path.join(__dirname, "../../uploads/profiles", path.basename(oldImage));
       if (fs.existsSync(oldImagePath)) {
         fs.unlink(oldImagePath, (error) => {
-          if (error) {
-            console.error("Old profile image deletion error:", error.message);
-          }
+          if (error) console.error("Old profile image deletion error:", error.message);
         });
       }
     }
@@ -208,29 +128,14 @@ const uploadProfileImage = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Profile image uploaded successfully",
-      profileImage: user.profileImage,
-      user: {
-        id: user._id,
-        fullName: user.fullName,
-        profileImage: user.profileImage,
-      },
+      profileImage: profile.profileImage,
+      user: { id: user._id, fullName: profile.fullName, profileImage: profile.profileImage },
     });
   } catch (error) {
     console.error("Upload profile image error:", error.message);
-
-    if (req.file) {
-      fs.unlink(req.file.path, () => {});
-    }
-
-    return res.status(500).json({
-      success: false,
-      message: "Internal server error",
-    });
+    if (req.file) fs.unlink(req.file.path, () => {});
+    return res.status(500).json({ success: false, message: "Internal server error" });
   }
 };
 
-module.exports = {
-  getProfile,
-  updateProfile,
-  uploadProfileImage,
-};
+module.exports = { getProfile, updateProfile, uploadProfileImage };

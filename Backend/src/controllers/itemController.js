@@ -138,7 +138,7 @@ const getItems = async (req, res) => {
     }
 
     const items = await Item.find(filter)
-      .populate('user', 'fullName email')
+      .populate({ path: 'user', select: 'email', populate: { path: 'profile', select: 'fullName user' } })
       .sort({ createdAt: -1 })
       .lean();
 
@@ -160,7 +160,7 @@ const getItemById = async (req, res) => {
 
     if (!isValidId(id)) return fail(res, 400, 'Invalid item ID');
 
-    const item = await Item.findById(id).populate('user', 'fullName email').lean();
+    const item = await Item.findById(id).populate({ path: 'user', select: 'email', populate: { path: 'profile', select: 'fullName user' } }).lean();
 
     const isOwner = item && String(item.user?._id) === req.user.userId;
 
@@ -200,7 +200,7 @@ const createItem = async (req, res) => {
       user: req.user.userId,
     });
 
-    await item.populate('user', 'fullName email');
+    await item.populate({ path: 'user', select: 'email', populate: { path: 'profile', select: 'fullName user' } });
 
     return res.status(201).json({
       success: true,
@@ -271,7 +271,7 @@ const updateItem = async (req, res) => {
       await removeImageIfUnused(oldImage);
     }
 
-    await item.populate('user', 'fullName email');
+    await item.populate({ path: 'user', select: 'email', populate: { path: 'profile', select: 'fullName user' } });
 
     return res.status(200).json({
       success: true,

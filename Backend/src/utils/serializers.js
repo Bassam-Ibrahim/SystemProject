@@ -12,7 +12,7 @@ const idOf = (value) =>
 const serializeItem = (item) => {
   const owner = item.user;
   const populated =
-    owner && typeof owner === 'object' && owner.fullName !== undefined;
+    owner && typeof owner === 'object' && owner.profile?.fullName !== undefined;
 
   return {
     id: String(item._id),
@@ -28,7 +28,7 @@ const serializeItem = (item) => {
     owner: populated
       ? {
           id: idOf(owner),
-          fullName: owner.fullName,
+          fullName: owner.profile?.fullName || '',
           email: owner.email,
         }
       : {
@@ -46,7 +46,7 @@ const serializeReview = (review) => ({
   rating: review.rating,
   comment: review.comment,
   author: {
-    fullName: review.author?.fullName || 'Anonymous',
+    fullName: review.author?.profile?.fullName || 'Anonymous',
   },
   createdAt: review.createdAt,
 });
@@ -105,19 +105,19 @@ const serializeMyClaim = (claim, currentUserId) => {
     completedAt: claim.completedAt || null,
     bothConfirmed,
 
-    claimant: claimant && claimant.fullName
+    claimant: claimant && claimant.profile?.fullName
       ? {
           id: claimantId,
-          fullName: claimant.fullName,
-          phone: claimant.phone || '',
+          fullName: claimant.profile?.fullName || '',
+          phone: claimant.profile?.phone || '',
         }
       : null,
 
-    postOwner: postOwner && postOwner.fullName
+    postOwner: postOwner && postOwner.profile?.fullName
       ? {
           id: postOwnerId,
-          fullName: postOwner.fullName,
-          phone: postOwner.phone || '',
+          fullName: postOwner.profile?.fullName || '',
+          phone: postOwner.profile?.phone || '',
         }
       : null,
 
@@ -144,7 +144,7 @@ const serializeAdminPost = (item) => ({
   type: item.type,
   status: item.reviewStatus,
   itemStatus: item.status,
-  owner: item.user?.fullName || 'Unknown',
+  owner: item.user?.profile?.fullName || 'Unknown',
   email: item.user?.email || '',
   location: item.location,
   description: item.description,
@@ -158,13 +158,13 @@ const serializeAdminClaim = (claim) => {
 
   return {
     id: String(claim._id),
-    claimant: claim.claimant?.fullName || 'Unknown',
+    claimant: claim.claimant?.profile?.fullName || 'Unknown',
     email: claim.claimant?.email || '',
-    phone: claim.claimant?.phone || '',
+    phone: claim.claimant?.profile?.phone || '',
     itemTitle: claim.item?.title || 'Deleted item',
     postType: claim.item?.type || '',
     claimKind: claimKindOf(claim.item),
-    postOwner: claim.item?.user?.fullName || 'Unknown',
+    postOwner: claim.item?.user?.profile?.fullName || 'Unknown',
     category: claim.item?.category || '',
     location: claim.item?.location || '',
     submittedAt: claim.createdAt,

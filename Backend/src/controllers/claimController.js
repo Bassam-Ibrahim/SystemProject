@@ -193,13 +193,14 @@ const getMyClaims = async (req, res) => {
         { item: { $in: myItemIds } },
       ],
     })
-      .populate('claimant', 'fullName phone')
+      .populate({ path: 'claimant', select: 'email', populate: { path: 'profile', select: 'fullName phone user' } })
       .populate({
         path: 'item',
         select: 'title type category location imageUrl status user',
         populate: {
           path: 'user',
-          select: 'fullName phone',
+          select: 'email',
+          populate: { path: 'profile', select: 'fullName phone user' },
         },
       })
       .sort({ createdAt: -1 })
@@ -323,13 +324,14 @@ const confirmReturn = async (req, res) => {
     }
 
     const finalClaim = await Claim.findById(id)
-      .populate('claimant', 'fullName phone')
+      .populate({ path: 'claimant', select: 'email', populate: { path: 'profile', select: 'fullName phone user' } })
       .populate({
         path: 'item',
         select: 'title type category location imageUrl status user',
         populate: {
           path: 'user',
-          select: 'fullName phone',
+          select: 'email',
+          populate: { path: 'profile', select: 'fullName phone user' },
         },
       })
       .lean();

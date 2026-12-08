@@ -1,6 +1,7 @@
 
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const Profile = require("../models/Profile");
 const { errorResponse } = require("../utils/apiResponse");
 
 const protect = async (req, res, next) => {
@@ -42,6 +43,12 @@ const protect = async (req, res, next) => {
       return errorResponse(res, "Account is not approved", 403);
     }
 
+    const profile = await Profile.findOne({ user: user._id }).select("fullName");
+
+    if (!profile) {
+      return errorResponse(res, "User profile is not configured", 500);
+    }
+
     // Attach authenticated user information
     req.user = {
       _id: user._id,
@@ -49,7 +56,7 @@ const protect = async (req, res, next) => {
       userId: user._id.toString(),
       accountType: user.accountType,
       role: user.accountType,
-      fullName: user.fullName,
+      fullName: profile.fullName,
       email: user.email,
       status: user.status,
       isBlocked: user.isBlocked === true,

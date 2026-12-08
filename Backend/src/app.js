@@ -2,6 +2,9 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 
+// Register the one-to-one User -> Profile virtual population model.
+require('./models/Profile');
+
 const app = express();
 
 // Middlewares
